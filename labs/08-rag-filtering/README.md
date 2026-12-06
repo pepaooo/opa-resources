@@ -74,7 +74,8 @@ real system translates it into the vector store's metadata filter.
 
 ## Try changing it
 
-Change d3 to `"classification": "restricted"` in the eval command above. carol
-(clearance 2) loses it. bob (clearance 3) loses it too, and no one in finance
-has clearance 4. Who can still read it? Nobody, unless it's shared with
-`iam-admin`. A good conversation starter about over-classification.
+Change d3 to `"classification": "restricted"` in the eval command above, and
+run it for carol and then for bob (`okta_claims("bob")`). carol (clearance 2)
+loses it. bob (clearance 3) keeps it, because restricted is level 3 and 3 ≤ 3.
+Now **one person** in finance can read a finance document. That's a good conversation
+starter about over-classification: it silently shrinks who can do their job.

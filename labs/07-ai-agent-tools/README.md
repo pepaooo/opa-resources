@@ -23,6 +23,17 @@ deputy**. OPA makes the rule explicit, central and testable.
    rejected (the same separation-of-duties idea as lab 06).
 4. **Explain every denial:** `decision.reasons` says why. That helps users, and it's
    gold for audit.
+5. **Allow is positive:** `default allow := false`, and `allow` requires a valid user,
+   a known agent and a known tool, **plus** no reasons to deny. "No reasons" alone
+   would fail *open* if a field were missing, because a reason built from a missing
+   field is simply undefined. The tests cover missing `tool` and `agent_id`.
+
+> **Approval in this lab is simplified.** `approval.approved_by` is just a name
+> sent in the request, so carol could type "bob" herself. In production the
+> approval must be **verifiable**: for example a signed approval token from the
+> approver (verify it with `tokens.verify`, like the user token), or a lookup by
+> request ID in the workflow/ITSM system, pushed to OPA as data. Expect this
+> question from an IAM audience.
 
 ## Run it
 

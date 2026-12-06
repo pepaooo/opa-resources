@@ -43,3 +43,30 @@ test_invalid_token_denied if {
 test_toxic_assignments_report if {
 	sod.toxic_assignments == {{"user": "frank", "roles": ["payments-creator", "payments-approver"]}}
 }
+
+# Fail closed on malformed input (missing or misspelled fields).
+
+bob_token := tokens.mint(fixtures.okta_claims("bob"))
+
+test_missing_request_denied if {
+	d := sod.decision with input as {"token": bob_token}
+	d.allow == false
+	"request.created_by must be a string" in d.reasons
+}
+
+test_misspelled_created_by_denied if {
+	d := sod.decision with input as {"token": bob_token, "request": {"createdBy": "bob", "amount": 5000}}
+	d.allow == false
+}
+
+test_non_numeric_amount_denied if {
+	d := sod.decision with input as {"token": bob_token, "request": {"created_by": "carol", "amount": "5000"}}
+	d.allow == false
+	"request.amount must be a number" in d.reasons
+}
+
+test_user_not_in_directory_denied if {
+	t := tokens.mint(object.union(fixtures.okta_claims("bob"), {"sub": "mallory@ardent.example"}))
+	d := sod.decision with input as {"token": t, "request": {"created_by": "carol", "amount": 5000}}
+	d.allow == false
+}

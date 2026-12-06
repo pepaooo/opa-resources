@@ -41,6 +41,11 @@ needed := tools[input.tool]
 
 reasons contains "invalid or untrusted token" if not user
 
+# Validate the input shape: a missing field must never skip a check.
+reasons contains "missing agent_id" if not is_string(object.get(input, "agent_id", null))
+
+reasons contains "missing tool" if not is_string(object.get(input, "tool", null))
+
 reasons contains sprintf("unknown agent: %s", [input.agent_id]) if not agents[input.agent_id]
 
 reasons contains sprintf("unknown tool: %s", [input.tool]) if not needed
@@ -68,8 +73,20 @@ effective_permissions := agents[input.agent_id] & org.permissions_for_roles(user
 	user
 } else := set()
 
+# Allow is POSITIVE: a valid user, a known agent, a known tool, and no
+# reasons to deny. "No reasons" alone is not enough, because a reason whose
+# inputs are missing is simply undefined.
+default allow := false
+
+allow if {
+	user
+	agents[input.agent_id]
+	needed
+	count(reasons) == 0
+}
+
 decision := {
-	"allow": count(reasons) == 0,
+	"allow": allow,
 	"reasons": reasons,
 	"effective_permissions": effective_permissions,
 }

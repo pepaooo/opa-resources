@@ -25,6 +25,10 @@ needed := "payments:create" if {
 
 reasons contains "invalid or untrusted token" if not user
 
+reasons contains "missing method or path" if not is_string(object.get(input, "method", null))
+
+reasons contains "missing method or path" if not is_string(object.get(input, "path", null))
+
 reasons contains sprintf("no policy for %s %s", [input.method, input.path]) if {
 	user
 	not needed
@@ -34,8 +38,17 @@ reasons contains sprintf("user %s is not allowed %s", [user.username, needed]) i
 	not needed in org.permissions_for_roles(user.roles)
 }
 
+# Allow is POSITIVE: a valid user, a mapped route, and no reasons to deny.
+default allow := false
+
+allow if {
+	user
+	needed
+	count(reasons) == 0
+}
+
 decision := {
-	"allow": count(reasons) == 0,
+	"allow": allow,
 	"reasons": reasons,
 	"user": username,
 }

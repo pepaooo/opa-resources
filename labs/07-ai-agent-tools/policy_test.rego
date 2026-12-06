@@ -76,3 +76,17 @@ test_netiq_token_same_outcome if {
 	d := agents.decision with input as {"token": netiq("dave"), "agent_id": "support-copilot", "tool": "crm.get_customer"}
 	d.reasons == {"user dave is not allowed customers:read"}
 }
+
+# Fail closed on malformed input (missing fields).
+
+test_missing_tool_denied if {
+	d := agents.decision with input as {"token": okta("bob"), "agent_id": "support-copilot"}
+	d.allow == false
+	"missing tool" in d.reasons
+}
+
+test_missing_agent_id_denied if {
+	d := agents.decision with input as {"token": okta("bob"), "tool": "crm.get_customer"}
+	d.allow == false
+	"missing agent_id" in d.reasons
+}

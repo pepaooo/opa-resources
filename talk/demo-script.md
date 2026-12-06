@@ -69,7 +69,7 @@ opa eval -f pretty -d labs/lib -d labs/07-ai-agent-tools/policy.rego \
   'data.lab07.agents.decision with input as {"token": data.tokens.mint(data.fixtures.okta_claims("carol")), "agent_id": "finance-agent", "tool": "payments.create_transfer", "approval": {"approved_by": "bob"}}'
 ```
 
-**Say:** "The agent could read customers, but dave can't, so through the agent he still can't. For high-risk tools a *different* human must approve."
+**Say:** "The agent could read customers, but dave can't, so through the agent he still can't. For high-risk tools a *different* human must approve. In this lab the approval is just a name; in production it would be a signed approval token or a lookup in the workflow system."
 **Expect:** denied with `user dave is not allowed customers:read`; then allowed.
 
 ## Demo 6: RAG filtering (lab 08)
