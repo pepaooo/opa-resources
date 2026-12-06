@@ -1,0 +1,36 @@
+# Query 1
+"confidential" = input.document.classification
+input.document.classification = "public"
+
+# Query 2
+"confidential" = input.document.classification
+"finance" = input.document.department
+
+# Query 3
+"confidential" = input.document.classification
+input.document.acl_groups[__local12__12] in {"finance-analyst", "payments-creator"}
+
+# Query 4
+"internal" = input.document.classification
+input.document.classification = "public"
+
+# Query 5
+"internal" = input.document.classification
+"finance" = input.document.department
+
+# Query 6
+"internal" = input.document.classification
+input.document.acl_groups[__local12__15] in {"finance-analyst", "payments-creator"}
+
+# Query 7
+"public" = input.document.classification
+input.document.classification = "public"
+
+# Query 8
+"public" = input.document.classification
+"finance" = input.document.department
+
+# Query 9
+"public" = input.document.classification
+input.document.acl_groups[__local12__18] in {"finance-analyst", "payments-creator"}
+
