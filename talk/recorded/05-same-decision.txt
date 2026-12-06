@@ -1,0 +1,7 @@
+$ for p in okta netiq; do
+  opa eval -f raw -d labs/lib -d labs/05-vendor-neutral/policy.rego \
+    "data.lab05.neutral.allow with input as {\"token\": data.tokens.mint(data.fixtures.${p}_claims(\"bob\")), \"action\": \"payments:approve\"}"
+done
+
+true
+true

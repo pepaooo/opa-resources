@@ -1,0 +1,13 @@
+$ opa eval -f pretty -d labs/lib 'io.jwt.decode(data.tokens.mint(data.fixtures.okta_claims("carol")))[1]'
+
+{
+  "aud": "api://ardent",
+  "dept": "finance",
+  "exp": 4102444800,
+  "groups": [
+    "finance-analyst",
+    "payments-creator"
+  ],
+  "iss": "https://ardent.okta.example/oauth2/default",
+  "sub": "carol@ardent.example"
+}

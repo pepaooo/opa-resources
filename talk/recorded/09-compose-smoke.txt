@@ -1,0 +1,11 @@
+$ demo/smoke.sh
+
+PASS 200  okta carol reads invoice
+PASS 200  netiq carol reads invoice
+PASS 403  okta alice reads invoice
+PASS 403  no token reads invoice
+PASS 403  agent: dave via support-copilot gets customer (confused deputy)
+PASS 200  agent: bob via support-copilot gets customer
+PASS 200  agent: carol via finance-agent transfer, approved by bob
+PASS 403  agent: carol via finance-agent transfer, no approval
+all checks passed

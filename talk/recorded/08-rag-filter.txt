@@ -1,0 +1,7 @@
+$ opa eval -f pretty -d labs/lib -d labs/08-rag-filtering/policy.rego \
+  'data.lab08.rag.allowed_ids with input as {"token": data.tokens.mint(data.fixtures.okta_claims("carol")), "documents": [{"id": "d1", "department": "engineering", "classification": "public"}, {"id": "d3", "department": "finance", "classification": "confidential"}, {"id": "d4", "department": "security", "classification": "restricted", "acl_groups": ["iam-admin"]}]}'
+
+[
+  "d1",
+  "d3"
+]

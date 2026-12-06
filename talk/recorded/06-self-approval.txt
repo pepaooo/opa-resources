@@ -1,0 +1,9 @@
+$ opa eval -f pretty -d labs/lib -d labs/06-separation-of-duties/policy.rego \
+  'data.lab06.sod.decision with input as {"token": data.tokens.mint(data.fixtures.okta_claims("frank")), "request": {"id": "PAY-1001", "created_by": "frank", "amount": 5000}}'
+
+{
+  "allow": false,
+  "reasons": [
+    "cannot approve your own request"
+  ]
+}

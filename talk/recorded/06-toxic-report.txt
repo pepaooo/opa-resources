@@ -1,0 +1,11 @@
+$ opa eval -f pretty -d labs/lib -d labs/06-separation-of-duties/policy.rego 'data.lab06.sod.toxic_assignments'
+
+[
+  {
+    "roles": [
+      "payments-creator",
+      "payments-approver"
+    ],
+    "user": "frank"
+  }
+]

@@ -1,0 +1,27 @@
+$ opa eval -f pretty -d labs/lib '[data.fixtures.okta_claims("bob"), data.fixtures.netiq_claims("bob")]'
+
+[
+  {
+    "aud": "api://ardent",
+    "dept": "finance",
+    "exp": 4102444800,
+    "groups": [
+      "finance-analyst",
+      "payments-approver"
+    ],
+    "iss": "https://ardent.okta.example/oauth2/default",
+    "sub": "bob@ardent.example"
+  },
+  {
+    "aud": "api://ardent",
+    "department": "finance",
+    "exp": 4102444800,
+    "iss": "https://nam.ardent.example/nidp/oauth/nam",
+    "mail": "bob@ardent.example",
+    "roles": [
+      "cn=finance-analyst,ou=roles,o=ardent",
+      "cn=payments-approver,ou=roles,o=ardent"
+    ],
+    "sub": "cn=bob,ou=users,o=ardent"
+  }
+]

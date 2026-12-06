@@ -81,6 +81,11 @@ docker compose logs opa | grep decision_id | tail -1
 In production these are shipped to a SIEM or log platform. That gives the
 "who was allowed what, and why" trail auditors ask for.
 
+> **Notice:** the log contains the full bearer token from the input. Real
+> deployments must mask it: OPA supports a `system.log.mask` policy that removes
+> or redacts fields such as `/input/token` before the log is written. It's a
+> good discussion point for an IAM audience.
+
 ## Fail closed
 
 Stop OPA (`docker compose stop opa`) and call the app: it answers **503**, never

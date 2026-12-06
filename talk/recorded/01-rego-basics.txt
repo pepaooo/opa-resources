@@ -1,0 +1,3 @@
+$ opa eval -f pretty -d labs/lib -d labs/01-rego-basics/policy.rego 'data.lab01.basics'
+
+1 error occurred: stat labs/01-rego-basics/policy.rego: no such file or directory

@@ -1,0 +1,4 @@
+$ opa eval -f raw -d labs/lib -d labs/04-jwt-claims/policy.rego \
+  'data.lab04.jwt.allow with input as {"token": data.tokens.mint(data.fixtures.okta_claims("carol")), "action": "invoices:read"}'
+
+true

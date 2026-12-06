@@ -1,0 +1,12 @@
+$ opa eval -f pretty -d labs/lib -d labs/07-ai-agent-tools/policy.rego \
+  'data.lab07.agents.decision with input as {"token": data.tokens.mint(data.fixtures.okta_claims("dave")), "agent_id": "support-copilot", "tool": "crm.get_customer"}'
+
+{
+  "allow": false,
+  "effective_permissions": [
+    "tickets:read"
+  ],
+  "reasons": [
+    "user dave is not allowed customers:read"
+  ]
+}

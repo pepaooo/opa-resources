@@ -1,0 +1,9 @@
+$ curl -s -X POST -H "Authorization: Bearer $(cat demo/tokens/okta-dave.jwt)" -H "X-Agent-Id: support-copilot" \
+  localhost:8080/agent/tools/crm.get_customer
+
+{
+  "error": "forbidden",
+  "reasons": [
+    "user dave is not allowed customers:read"
+  ]
+}
