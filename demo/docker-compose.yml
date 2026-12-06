@@ -1,0 +1,30 @@
+# OPA demo: an OPA server (the decision point) and a tiny API (the enforcement point).
+#   docker compose up -d --build && ./smoke.sh
+services:
+  opa:
+    image: openpolicyagent/opa:1.23.0
+    command:
+      - run
+      - --server
+      - --addr=:8181
+      - --watch
+      - --set=decision_logs.console=true
+      - /policies/lib
+      - /policies/demo
+      - /policies/lab07
+    volumes:
+      # Only directories without .json files are mounted, so nothing loads as stray data.
+      - ../labs/lib:/policies/lib:ro
+      - ./policies:/policies/demo:ro
+      - ../labs/07-ai-agent-tools:/policies/lab07:ro
+    ports:
+      - "8181:8181"
+
+  app:
+    build: ./app
+    environment:
+      OPA_URL: http://opa:8181
+    ports:
+      - "8080:8080"
+    depends_on:
+      - opa
