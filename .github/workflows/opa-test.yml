@@ -1,0 +1,39 @@
+name: opa-tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  policies:
+    name: Policy tests (fmt, check, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 1.23.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: scripts/test.sh
+
+  demo:
+    name: Demo smoke test (docker compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start demo
+        working-directory: demo
+        run: docker compose up -d --build
+      - name: Smoke test
+        working-directory: demo
+        run: ./smoke.sh
+      - name: OPA logs on failure
+        if: failure()
+        working-directory: demo
+        run: docker compose logs opa
+      - name: Stop demo
+        if: always()
+        working-directory: demo
+        run: docker compose down
