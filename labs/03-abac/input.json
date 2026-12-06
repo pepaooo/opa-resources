@@ -1,0 +1,6 @@
+{
+  "user": "dave",
+  "action": "read",
+  "resource": {"department": "engineering", "classification": "internal"},
+  "context": {"hour": 20, "device_managed": true}
+}

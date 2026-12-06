@@ -3,7 +3,7 @@ $ scripts/test.sh 2>&1 | grep -E '^(==>|PASS:|FAIL:|OK|Ran)'
 ==> opa fmt (formatting check)
 ==> opa check --strict
 ==> opa test
-PASS: 58/58
+PASS: 75/75
 ==> python unit tests (demo app)
-Ran 14 tests in 0.001s
+Ran 14 tests in 0.000s
 OK
