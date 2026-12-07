@@ -20,6 +20,9 @@ scripts/test.sh                       # format check + strict compile + all poli
 cd demo && docker compose up -d --build && ./smoke.sh   # live demo: OPA + a tiny API
 ```
 
+**New here? Follow [STUDY-PLAN.md](STUDY-PLAN.md)**, a day-by-day checklist from
+first policy to talk rehearsal.
+
 ## Labs
 
 Work through them in order. Each folder has a README with the concept, why it matters for
