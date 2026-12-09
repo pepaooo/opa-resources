@@ -21,6 +21,9 @@ user := org.users[input.user]
 default allow := false
 
 allow if {
+	# this policy only covers reading; any other action is denied
+	input.action == "read"
+
 	# subject attribute vs resource attribute
 	user.department == input.resource.department
 	levels[input.resource.classification] <= user.clearance

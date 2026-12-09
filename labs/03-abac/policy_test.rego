@@ -36,3 +36,7 @@ test_clearance_too_low_denied if {
 test_other_department_denied if {
 	not abac.allow with input as req("carol", "internal", 10, true)
 }
+
+test_other_action_denied if {
+	not abac.allow with input as object.union(req("alice", "internal", 10, true), {"action": "delete"})
+}

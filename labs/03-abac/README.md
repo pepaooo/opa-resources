@@ -13,6 +13,9 @@ creating a role for every combination. That's the same idea as a Zero Trust
 
 Allow reading when **all** of these are true:
 
+0. **The action is `read`:** any other action is denied. Without this line the
+   policy would silently allow *every* action that passes the other checks, which is a
+   classic real-world bug (`test_other_action_denied` guards it).
 1. **Same department:** `user.department == resource.department`.
 2. **Enough clearance:** `levels[classification] <= user.clearance`.
 3. **Managed device:** `context.device_managed == true`.
