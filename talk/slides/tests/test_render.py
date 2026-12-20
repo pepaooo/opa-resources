@@ -1,0 +1,104 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.util import Pt
+
+from talk.slides.model import Code, Quiz, Slide, quiz
+from talk.slides.render import RenderError, render
+from talk.slides.snippets import load_code
+
+ANDOR = "talk/slides/snippets/andor.rego"
+SALARY = "talk/slides/snippets/salary.rego"
+SALARY_FILES = (SALARY, "talk/slides/snippets/salary_data.json")
+ALICE = {"method": "GET", "path": ["salary", "bob"], "user": "alice"}
+
+
+def all_text(slide) -> str:
+    return "\n".join(s.text_frame.text for s in slide.shapes if s.has_text_frame)
+
+
+class RenderTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.out = Path(self._tmp.name) / "deck.pptx"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def build(self, slides, **kw):
+        render(slides, self.out, **kw)
+        return Presentation(self.out)
+
+    def test_hidden_at_60(self):
+        slides = [Slide("bullets", "Core", bullets=("a",)), Slide("bullets", "Extra", tier="extension", bullets=("b",))]
+        deck = list(self.build(slides, length=60).slides)
+        self.assertIsNone(deck[0]._element.get("show"))
+        self.assertEqual(deck[1]._element.get("show"), "0")
+        deck = list(self.build(slides, length=90).slides)
+        self.assertTrue(all(s._element.get("show") is None for s in deck))
+
+    def test_extension_marker(self):
+        deck = list(self.build([Slide("bullets", "Extra", tier="extension", bullets=("b",))]).slides)
+        self.assertIn("Extra", all_text(deck[0]))
+
+    def test_code_text_matches_source(self):
+        deck = list(self.build([Slide("code", "AND / OR", code=(Code(ANDOR),))]).slides)
+        code_shapes = [s for s in deck[0].shapes if s.name == "code"]
+        self.assertEqual(code_shapes[0].text_frame.text, load_code(ANDOR))
+        sizes = {r.font.size for p in code_shapes[0].text_frame.paragraphs for r in p.runs}
+        self.assertEqual(sizes, {Pt(18)})
+
+    def test_quiz_answer_from_opa(self):
+        q = Quiz("Can alice read bob's salary?", Code(SALARY + "#salary-managers"), "data.slides.salary.allow", SALARY_FILES, ALICE)
+        deck = list(self.build(list(quiz(q, "Quiz"))).slides)
+        self.assertEqual(len(deck), 2)
+        self.assertNotIn("true", all_text(deck[0]).split())
+        answer = [s for s in deck[1].shapes if s.name == "answer"][0]
+        self.assertIn("true", answer.text_frame.text)
+
+    def test_undefined_answer(self):
+        q = Quiz("?", Code(ANDOR), "data.slides.salary.nope", (SALARY,))
+        deck = list(self.build(list(quiz(q, "Quiz"))).slides)
+        self.assertIn("undefined", all_text(deck[1]))
+
+    def test_demo_notes(self):
+        deck = list(self.build([Slide("bullets", "Two IdPs", bullets=("x",), demo=3)]).slides)
+        notes = deck[0].notes_slide.notes_text_frame.text
+        self.assertIn("Demo 3", notes)
+        self.assertIn("Same person, two very different tokens", notes)
+
+    def test_long_line_rejected(self):
+        long = Path(self._tmp.name) / "long.rego"
+        long.write_text("x := " + '"' + "a" * 70 + '"\n')
+        with self.assertRaises(RenderError) as ctx:
+            self.build([Slide("code", "Too wide", code=(Code(str(long)),))])
+        self.assertIn("Too wide", str(ctx.exception))
+
+    def test_too_many_lines_rejected(self):
+        tall = Path(self._tmp.name) / "tall.rego"
+        tall.write_text("\n".join(f"x{i} := {i}" for i in range(16)) + "\n")
+        with self.assertRaises(RenderError) as ctx:
+            self.build([Slide("code", "Too tall", code=(Code(str(tall)),))])
+        self.assertIn("15", str(ctx.exception))
+
+    def test_snippet_error_names_slide(self):
+        with self.assertRaises(RenderError) as ctx:
+            self.build([Slide("code", "Broken ref", code=(Code(ANDOR + "#nope"),))])
+        self.assertIn("Broken ref", str(ctx.exception))
+
+    def test_template_missing_layout(self):
+        prs = Presentation()
+        layouts = prs.slide_layouts
+        section = next(l for l in layouts if l.name == "Section Header")
+        layouts.remove(section)
+        template = Path(self._tmp.name) / "template.pptx"
+        prs.save(template)
+        with self.assertRaises(RenderError) as ctx:
+            self.build([Slide("section", "Part 1")], template=template)
+        self.assertIn("Title Slide", str(ctx.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
