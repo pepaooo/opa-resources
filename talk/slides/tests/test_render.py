@@ -191,3 +191,13 @@ class LayoutFixTest(unittest.TestCase):
     def test_long_title_rejected(self):
         with self.assertRaises(RenderError):
             self.render_one(Slide("bullets", "x" * 49, bullets=("a",)))
+
+
+class QuizExpectTest(unittest.TestCase):
+    def test_wrong_expected_answer_fails_build(self):
+        q = Quiz("?", Code(ANDOR), "data.slides.andor.allow", (ANDOR,), {"role": "admin", "mfa": False},
+                 expect=True)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RenderError) as ctx:
+                render(list(quiz(q, "Quiz X")), Path(d) / "q.pptx")
+        self.assertIn("Quiz X", str(ctx.exception))

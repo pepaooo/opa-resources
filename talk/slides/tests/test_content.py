@@ -37,3 +37,23 @@ class ContentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContentClaimsTest(unittest.TestCase):
+    def test_every_quiz_pins_its_answer(self):
+        for s in SLIDES:
+            if s.quiz:
+                self.assertIsNotNone(s.quiz.expect, s.title)
+
+    def test_old_syntax_slide_only_attributes_real_changes_to_1_0(self):
+        slide = next(s for s in SLIDES if s.old_syntax)
+        text = "\n".join(slide.bullets)
+        head, _, style = text.partition("Modern style")
+        self.assertIn("if", head)
+        self.assertNotIn(":=", head)
+        self.assertNotIn("list[_]", head)
+        self.assertIn(":=", style)
+
+    def test_no_absolute_no_network_claim(self):
+        text = "\n".join(b for s in SLIDES for b in s.bullets)
+        self.assertNotIn("no network call", text)

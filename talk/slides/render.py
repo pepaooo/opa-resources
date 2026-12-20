@@ -245,6 +245,9 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
                      color=THEME["muted"])
         if kind == "quiz_a":
             value = opa_eval(q.query, q.files, q.input)
+            if q.expect is not None and value != q.expect:
+                raise RenderError(f"slide {slide_def.title!r}: OPA answered {_answer_text(value)}, "
+                                  f"content expects {_answer_text(q.expect)}")
             color = THEME["true"] if value is True else THEME["false"] if value in (False, "undefined") else THEME["accent"]
             text_box(s, left, prs.slide_height - Inches(1.1), width, Inches(0.8),
                      f"OPA says:  {_answer_text(value)}", size=32, bold=True, color=color, name="answer",

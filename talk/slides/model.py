@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 Layout = Literal["title", "section", "bullets", "code", "two_code", "diagram", "quiz_q", "quiz_a"]
 Tier = Literal["core", "extension"]
@@ -26,6 +26,7 @@ class Quiz:
     query: str
     files: tuple[str, ...]
     input: dict | None = None
+    expect: Any = None  # the answer the notes explain; the build fails if OPA disagrees
 
 
 @dataclass(frozen=True)
