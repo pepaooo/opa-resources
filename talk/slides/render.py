@@ -64,6 +64,8 @@ def _code_for(slide: Slide) -> list[str]:
 
 
 def _validate(slide: Slide) -> None:
+    if slide.layout == "diagram" and slide.diagram not in DIAGRAMS:
+        raise RenderError(f"slide {slide.title!r}: unknown diagram {slide.diagram!r}")
     for code in _code_for(slide):
         lines = code.split("\n")
         if len(lines) > MAX_CODE_LINES:
@@ -136,6 +138,9 @@ def _set_title(slide, title):
                 r.font.name = THEME["font"]
                 r.font.color.rgb = THEME["accent"] if slide.slide_layout.name != LAYOUTS["title"] else THEME["text"]
                 r.font.bold = True
+        if slide.slide_layout.name not in (LAYOUTS["title"], LAYOUTS["section"]):
+            for p in slide.shapes.title.text_frame.paragraphs:
+                p.alignment = PP_ALIGN.LEFT
 
 
 def _bullets(slide, bullets, prs):
@@ -160,9 +165,24 @@ def _answer_text(value) -> str:
 
 # ---------- per-layout renderers ----------
 
-def _render_slide(prs, slide_def: Slide):
+def _widescreen(s, prs, kind):
+    """The default template's placeholders are laid out for 4:3; stretch them to 16:9."""
+    W, H = prs.slide_width, prs.slide_height
+    for ph in s.placeholders:
+        idx = ph.placeholder_format.idx
+        if kind in ("title", "section"):
+            ph.left, ph.width = Inches(0.8), W - Inches(1.6)
+        elif idx == 0:
+            ph.left, ph.top, ph.width, ph.height = Inches(0.6), Inches(0.35), W - Inches(1.2), Inches(1.0)
+        elif idx == 1:
+            ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(1.6), W - Inches(1.6), H - Inches(2.2)
+
+
+def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
     layout = _layout(prs, slide_def.layout)
     s = prs.slides.add_slide(layout)
+    if widescreen:
+        _widescreen(s, prs, slide_def.layout)
     _set_title(s, slide_def.title)
     W = prs.slide_width
     left, top, width = Inches(0.6), Inches(1.5), W - Inches(1.2)
@@ -235,8 +255,88 @@ def _notes(s, slide_def: Slide):
         s.notes_slide.notes_text_frame.text = "\n\n".join(parts)
 
 
+def _box(slide, x, y, w, h, text, fill=None, size=20):
+    shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shape.fill.solid()
+    shape.fill.fore_color.rgb = fill or THEME["code_bg"]
+    shape.line.color.rgb = THEME["accent"]
+    shape.line.width = Pt(1.5)
+    shape.shadow.inherit = False
+    tf = shape.text_frame
+    tf.word_wrap = True
+    for i, line in enumerate(text.split("\n")):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = PP_ALIGN.CENTER
+        run = p.add_run()
+        run.text = line
+        _font(run, size if i == 0 else size - 4, THEME["text"], bold=(i == 0))
+    return shape
+
+
+def _arrow(slide, x1, y1, x2, y2, label="", label_dy=-0.45, label_dx=0.0):
+    from pptx.enum.shapes import MSO_CONNECTOR
+    from pptx.oxml.ns import qn
+
+    line = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+    line.line.color.rgb = THEME["muted"]
+    line.line.width = Pt(2)
+    ln = line.line._get_or_add_ln()
+    tail = ln.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "med", "len": "med"})
+    ln.append(tail)
+    if label:
+        lx, ly = min(x1, x2) + label_dx, (y1 + y2) / 2 + label_dy
+        w = max(abs(x2 - x1), 2.4)
+        text_box(slide, Inches(lx - (w - abs(x2 - x1)) / 2), Inches(ly), Inches(w), Inches(0.4), label,
+                 size=16, color=THEME["muted"], align=PP_ALIGN.CENTER)
+
+
+LIGHT = RGBColor(0xE8, 0xF0, 0xFA)
+
+
+def _pep_pdp(s):
+    _box(s, 0.6, 3.3, 2.2, 1.2, "Request\nuser, app, agent")
+    _box(s, 4.0, 3.3, 2.8, 1.2, "Service (PEP)\nenforces")
+    _box(s, 9.4, 3.3, 2.8, 1.2, "OPA (PDP)\ndecides", fill=LIGHT)
+    _box(s, 8.4, 1.5, 2.2, 1.0, "Policy (Rego)")
+    _box(s, 11.0, 1.5, 2.0, 1.0, "Data (JSON)")
+    _arrow(s, 2.8, 3.9, 4.0, 3.9)
+    _arrow(s, 6.8, 3.6, 9.4, 3.6, "Query (JSON input)")
+    _arrow(s, 9.4, 4.2, 6.8, 4.2, "Decision (JSON)", label_dy=0.1)
+    _arrow(s, 9.5, 2.5, 10.2, 3.3)
+    _arrow(s, 12.0, 2.5, 11.4, 3.3)
+
+
+def _idp_opa(s):
+    _box(s, 0.5, 2.8, 2.0, 1.2, "User")
+    _box(s, 3.6, 2.8, 2.8, 1.2, "Okta / NetIQ\nidentity provider")
+    _box(s, 7.4, 2.8, 2.4, 1.2, "App / API\n(PEP)")
+    _box(s, 10.8, 2.8, 2.2, 1.2, "OPA\n(PDP)", fill=LIGHT)
+    _arrow(s, 2.5, 3.4, 3.6, 3.4, "sign in")
+    _arrow(s, 6.4, 3.4, 7.4, 3.4, "token")
+    _arrow(s, 9.8, 3.4, 10.8, 3.4, "allowed?")
+    text_box(s, Inches(3.3), Inches(4.2), Inches(3.4), Inches(0.9), "Authentication\nwho you are",
+             size=20, color=THEME["accent"], align=PP_ALIGN.CENTER)
+    text_box(s, Inches(10.2), Inches(4.2), Inches(3.4), Inches(0.9), "Authorization\nwhat you may do",
+             size=20, color=THEME["accent"], align=PP_ALIGN.CENTER)
+
+
+def _agent_deputy(s):
+    _box(s, 0.6, 2.2, 2.2, 1.2, "User\ndave")
+    _box(s, 4.4, 2.2, 2.8, 1.2, "AI agent\nsupport-copilot")
+    _box(s, 9.8, 2.2, 2.8, 1.2, "Tool / API\ncrm.get_customer")
+    _box(s, 4.0, 4.6, 3.6, 1.3, "OPA\nallowed = agent ∩ user", fill=LIGHT)
+    _arrow(s, 2.8, 2.8, 4.4, 2.8, "asks")
+    _arrow(s, 7.2, 2.8, 9.8, 2.8, "calls on dave's behalf")
+    _arrow(s, 5.8, 3.4, 5.8, 4.6, "may I?", label_dy=-0.2, label_dx=1.0)
+
+
+DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_deputy": _agent_deputy}
+
+
 def draw_diagram(slide, name, prs=None):
-    raise RenderError(f"unknown diagram {name!r}")
+    if name not in DIAGRAMS:
+        raise RenderError(f"unknown diagram {name!r}; known: {', '.join(DIAGRAMS)}")
+    DIAGRAMS[name](slide)
 
 
 def _layout(prs, kind):
@@ -271,7 +371,7 @@ def render(slides: Sequence[Slide], out: Path, length: int = 60, template: Path 
 
     for sd in slides:
         try:
-            s = _render_slide(prs, sd)
+            s = _render_slide(prs, sd, widescreen=template is None)
         except SnippetError as e:
             raise RenderError(f"slide {sd.title!r}: {e}") from e
         if sd.tier == "extension" and length == 60:

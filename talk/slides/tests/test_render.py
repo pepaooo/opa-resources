@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from pptx import Presentation
-from pptx.util import Pt
+from pptx.util import Inches, Pt
 
 from talk.slides.model import Code, Quiz, Slide, quiz
 from talk.slides.render import RenderError, render
@@ -102,3 +102,41 @@ class RenderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DiagramTest(unittest.TestCase):
+    EXPECTED = {
+        "pep_pdp": ["PEP", "PDP", "Rego"],
+        "idp_opa": ["Okta", "NetIQ", "OPA"],
+        "agent_deputy": ["agent ∩ user"],
+    }
+
+    def test_diagrams(self):
+        from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "d.pptx"
+            render([Slide("diagram", n, diagram=n) for n in self.EXPECTED], out)
+            deck = list(Presentation(out).slides)
+        for slide, (name, words) in zip(deck, self.EXPECTED.items()):
+            text = all_text(slide)
+            for w in words:
+                self.assertIn(w, text, name)
+            self.assertFalse(any(s.shape_type == MSO_SHAPE_TYPE.PICTURE for s in slide.shapes))
+
+    def test_unknown_diagram(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RenderError):
+                render([Slide("diagram", "x", diagram="x")], Path(d) / "d.pptx")
+
+
+class GeometryTest(unittest.TestCase):
+    def test_title_spans_widescreen_slide(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "g.pptx"
+            render([Slide("code", "Code", code=(Code(ANDOR),)), Slide("bullets", "B", bullets=("x",))], out)
+            prs = Presentation(out)
+        for slide in prs.slides:
+            title = slide.shapes.title
+            self.assertLessEqual(title.left, Inches(0.7))
+            self.assertGreaterEqual(title.left + title.width, prs.slide_width - Inches(0.7))
