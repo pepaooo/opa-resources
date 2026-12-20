@@ -1,0 +1,15 @@
+package example
+
+import data.managers
+
+allow = true {
+  input.method = "GET"
+  input.path = ["salary", employee_id]
+  input.user = employee_id
+}
+
+allow = true {
+  input.method = "GET"
+  input.path = ["salary", employee_id]
+  input.user = managers[employee_id][_]
+}
