@@ -27,9 +27,12 @@ reasons contains sprintf("user %s is not in the org directory", [user.username])
 	not org.users[user.username]
 }
 
+# region: sod-self-approval
 reasons contains "cannot approve your own request" if {
 	input.request.created_by == user.username
 }
+
+# endregion
 
 reasons contains sprintf("user %s lacks payments:approve", [user.username]) if {
 	not "payments:approve" in org.permissions_for_roles(user.roles)

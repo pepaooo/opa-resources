@@ -18,6 +18,7 @@ levels := {"public": 0, "internal": 1, "confidential": 2, "restricted": 3}
 
 user := org.users[input.user]
 
+# region: abac-allow
 default allow := false
 
 allow if {
@@ -33,6 +34,9 @@ allow if {
 	within_working_hours
 }
 
+# endregion
+
+# region: abac-hours
 # Employees: any time. Contractors: 08:00-17:59 only.
 within_working_hours if user.employment == "employee"
 
@@ -41,3 +45,5 @@ within_working_hours if {
 	input.context.hour >= 8
 	input.context.hour < 18
 }
+
+# endregion

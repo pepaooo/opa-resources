@@ -6,6 +6,9 @@ package lab02.rbac
 
 import data.org
 
+# region: rbac-allow
 default allow := false
 
 allow if input.action in org.user_permissions(input.user)
+
+# endregion
