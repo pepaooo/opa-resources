@@ -17,7 +17,10 @@ role_count[u] := count(user.roles) if {
 }
 
 # 3. A FUNCTION: called with an argument, like is_finance("carol").
+# region: basics-function
 is_finance(u) if org.users[u].department == "finance"
+
+# endregion
 
 # 4. DEFAULT + boolean rule. Without the default, the rule would be
 #    *undefined* (not false) when nobody matches. Defaults make "no" explicit.

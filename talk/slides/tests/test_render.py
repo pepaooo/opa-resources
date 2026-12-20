@@ -6,7 +6,7 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 
 from talk.slides.model import Code, Quiz, Slide, quiz
-from talk.slides.render import RenderError, render
+from talk.slides.render import CODE_PT, RenderError, render
 from talk.slides.snippets import load_code
 
 ANDOR = "talk/slides/snippets/andor.rego"
@@ -48,7 +48,8 @@ class RenderTest(unittest.TestCase):
         code_shapes = [s for s in deck[0].shapes if s.name == "code"]
         self.assertEqual(code_shapes[0].text_frame.text, load_code(ANDOR))
         sizes = {r.font.size for p in code_shapes[0].text_frame.paragraphs for r in p.runs}
-        self.assertEqual(sizes, {Pt(18)})
+        self.assertEqual(sizes, {Pt(CODE_PT)})
+        self.assertGreaterEqual(CODE_PT, 18)
 
     def test_quiz_answer_from_opa(self):
         q = Quiz("Can alice read bob's salary?", Code(SALARY + "#salary-managers"), "data.slides.salary.allow", SALARY_FILES, ALICE)
@@ -140,3 +141,53 @@ class GeometryTest(unittest.TestCase):
             title = slide.shapes.title
             self.assertLessEqual(title.left, Inches(0.7))
             self.assertGreaterEqual(title.left + title.width, prs.slide_width - Inches(0.7))
+
+
+class TwoCodeTest(unittest.TestCase):
+    def test_two_code_shows_captions_and_bullets(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "t.pptx"
+            render([Slide("two_code", "Old vs new", bullets=("if is required",),
+                          code=(Code("talk/slides/snippets/old_syntax.rego.txt#old-managers", "Before 1.0"),
+                                Code(SALARY + "#salary-managers", "OPA 1.x")))], out)
+            text = all_text(list(Presentation(out).slides)[0])
+        for word in ("Before 1.0", "OPA 1.x", "if is required", "managers[employee_id][_]"):
+            self.assertIn(word, text)
+
+
+class LayoutFixTest(unittest.TestCase):
+    def render_one(self, slide):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "x.pptx"
+            render([slide], out)
+            return list(Presentation(out).slides)[0]
+
+    def test_title_and_subtitle_do_not_overlap(self):
+        for kind in ("title", "section"):
+            s = self.render_one(Slide(kind, "A title", bullets=("A subtitle",)))
+            title = s.shapes.title
+            sub = [ph for ph in s.placeholders if ph.placeholder_format.idx == 1][0]
+            self.assertGreaterEqual(sub.top, title.top + title.height, kind)
+            self.assertGreater(title.top, Inches(1.5), kind)
+
+    def test_quiz_code_uses_full_width_and_input_is_one_line(self):
+        q = Quiz("?", Code(ANDOR), "data.slides.andor.allow", (ANDOR,), {"role": "admin", "mfa": False})
+        s = self.render_one(quiz(q, "Q")[0])
+        code = [x for x in s.shapes if x.name == "code-bg"][0]
+        self.assertGreater(code.width, Inches(11))
+        inp = [x for x in s.shapes if x.name == "input"][0]
+        self.assertEqual(inp.text_frame.text, 'input = {"role": "admin", "mfa": false}')
+        self.assertGreaterEqual(inp.top, code.top + code.height)
+
+    def test_two_code_stacks_vertically(self):
+        s = self.render_one(Slide("two_code", "Old vs new", bullets=("a", "b"),
+                                  code=(Code("talk/slides/snippets/old_syntax.rego.txt#old-managers", "Old"),
+                                        Code(SALARY + "#salary-managers", "New"))))
+        first = [x for x in s.shapes if x.name == "code-bg"][0]
+        second = [x for x in s.shapes if x.name == "code2-bg"][0]
+        self.assertGreaterEqual(second.top, first.top + first.height)
+        self.assertLessEqual(second.top + second.height, Inches(7.5))
+
+    def test_long_title_rejected(self):
+        with self.assertRaises(RenderError):
+            self.render_one(Slide("bullets", "x" * 49, bullets=("a",)))

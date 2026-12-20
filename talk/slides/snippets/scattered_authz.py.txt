@@ -1,0 +1,6 @@
+# Today: authorization hidden inside each app (illustration)
+def approve_payment(user, payment):
+    if "FIN-APPROVERS" in user.groups or user.is_admin:
+        if payment.amount < 10000 or user.level >= 3:
+            return do_approve(payment)
+    raise Forbidden()

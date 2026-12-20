@@ -8,8 +8,10 @@ allow = true {
   input.user = employee_id
 }
 
+# region: old-managers
 allow = true {
   input.method = "GET"
   input.path = ["salary", employee_id]
   input.user = managers[employee_id][_]
 }
+# endregion

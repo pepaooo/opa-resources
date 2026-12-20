@@ -8,9 +8,9 @@ import data.tokens
 
 default allow := false
 
-# region: jwt-allow
 # Allow when the token is genuine (signature, expiry, audience, issuer) and
 # the groups it carries grant the requested action.
+# region: jwt-allow
 allow if {
 	claims := tokens.verify(input.token)
 	input.action in org.permissions_for_roles(claims.groups)

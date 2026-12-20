@@ -19,7 +19,10 @@ from .snippets import SnippetError, load_code, opa_eval
 
 MAX_CODE_LINES = 15
 MAX_CODE_CHARS = 64
-CODE_PT = 18
+CODE_PT = 20  # single-column code
+TWO_CODE_PT = 18  # old-vs-new slide (narrower boxes)
+MAX_TITLE_CHARS = 48
+TITLE_PT = 34
 
 # Our layout -> layout name in the template. Edit this when the company
 # template arrives; the names below are python-pptx's default template.
@@ -64,6 +67,8 @@ def _code_for(slide: Slide) -> list[str]:
 
 
 def _validate(slide: Slide) -> None:
+    if len(slide.title) > MAX_TITLE_CHARS:
+        raise RenderError(f"slide {slide.title!r}: title longer than {MAX_TITLE_CHARS} chars")
     if slide.layout == "diagram" and slide.diagram not in DIAGRAMS:
         raise RenderError(f"slide {slide.title!r}: unknown diagram {slide.diagram!r}")
     for code in _code_for(slide):
@@ -103,7 +108,7 @@ def text_box(slide, left, top, width, height, text, size=20, color=None, bold=Fa
     return box
 
 
-def _code_box(slide, left, top, width, height, code, name="code"):
+def _code_box(slide, left, top, width, height, code, name="code", size=CODE_PT):
     bg = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
     bg.adjustments[0] = 0.03
     bg.fill.solid()
@@ -122,12 +127,12 @@ def _code_box(slide, left, top, width, height, code, name="code"):
         for kind, text in tokens or [("text", "")]:
             run = p.add_run()
             run.text = text
-            _font(run, CODE_PT, THEME.get(kind, THEME["text"]), mono=True)
+            _font(run, size, THEME.get(kind, THEME["text"]), mono=True)
     return box
 
 
-def _code_height(code: str) -> Emu:
-    return Inches(0.3) + Pt(CODE_PT * 1.25) * len(code.split("\n"))
+def _code_height(code: str, size: int = CODE_PT) -> Emu:
+    return Inches(0.3) + Pt(size * 1.25) * len(code.split("\n"))
 
 
 def _set_title(slide, title):
@@ -135,6 +140,7 @@ def _set_title(slide, title):
         slide.shapes.title.text = title
         for p in slide.shapes.title.text_frame.paragraphs:
             for r in p.runs:
+                r.font.size = Pt(44 if slide.slide_layout.name in (LAYOUTS["title"], LAYOUTS["section"]) else TITLE_PT)
                 r.font.name = THEME["font"]
                 r.font.color.rgb = THEME["accent"] if slide.slide_layout.name != LAYOUTS["title"] else THEME["text"]
                 r.font.bold = True
@@ -171,7 +177,10 @@ def _widescreen(s, prs, kind):
     for ph in s.placeholders:
         idx = ph.placeholder_format.idx
         if kind in ("title", "section"):
-            ph.left, ph.width = Inches(0.8), W - Inches(1.6)
+            if idx == 0:
+                ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(2.2), W - Inches(1.6), Inches(1.6)
+            else:
+                ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(4.0), W - Inches(1.6), Inches(1.2)
         elif idx == 0:
             ph.left, ph.top, ph.width, ph.height = Inches(0.6), Inches(0.35), W - Inches(1.2), Inches(1.0)
         elif idx == 1:
@@ -192,6 +201,9 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
         sub = next((ph for ph in s.placeholders if ph.placeholder_format.idx == 1), None)
         if sub is not None:
             sub.text = "\n".join(slide_def.bullets)
+            for p in sub.text_frame.paragraphs:
+                for r in p.runs:
+                    _font(r, 24, THEME["muted"])
     elif kind == "bullets":
         _bullets(s, slide_def.bullets, prs)
     elif kind == "code":
@@ -202,12 +214,19 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
             y += Inches(0.4) + Pt(30) * len(slide_def.bullets)
         _code_box(s, left, y, width, _code_height(code), code)
     elif kind == "two_code":
-        col = (width - Inches(0.4)) // 2
+        code_w = width - Inches(4.0)
+        y = top - Inches(0.1)
         for i, c in enumerate(slide_def.code[:2]):
-            x = left + i * (col + Inches(0.4))
-            text_box(s, x, top, col, Inches(0.5), c.caption, size=20, bold=True, color=THEME["muted"])
+            text_box(s, left, y, code_w, Inches(0.4), c.caption, size=18, bold=True, color=THEME["muted"])
             code = load_code(c.ref)
-            _code_box(s, x, top + Inches(0.6), col, _code_height(code), code, name=f"code{'' if i == 0 else '2'}")
+            h = _code_height(code, TWO_CODE_PT)
+            _code_box(s, left, y + Inches(0.45), code_w, h, code, name=f"code{'' if i == 0 else '2'}",
+                      size=TWO_CODE_PT)
+            y += Inches(0.45) + h + Inches(0.2)
+        if slide_def.bullets:
+            x = left + code_w + Inches(0.4)
+            text_box(s, x, top, width - code_w - Inches(0.4), Inches(4.5),
+                     "\n\n".join(slide_def.bullets), size=20, color=THEME["text"])
     elif kind == "diagram":
         draw_diagram(s, slide_def.diagram, prs)
         if slide_def.bullets:
@@ -218,18 +237,16 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
         code = load_code(q.code.ref)
         text_box(s, left, top - Inches(0.1), width, Inches(0.5), q.question, size=24, bold=True)
         y = top + Inches(0.6)
-        code_w = width * 0.6 if q.input is not None else width
-        _code_box(s, left, y, int(code_w), _code_height(code), code)
+        h = _code_height(code)
+        _code_box(s, left, y, width, h, code)
         if q.input is not None:
-            x = left + int(code_w) + Inches(0.3)
-            text_box(s, x, y, width - int(code_w) - Inches(0.3), Inches(0.4), "input", size=18, bold=True,
+            text_box(s, left, y + h + Inches(0.15), width, Inches(0.5),
+                     "input = " + json.dumps(q.input), size=CODE_PT, mono=True, name="input",
                      color=THEME["muted"])
-            text_box(s, x, y + Inches(0.4), width - int(code_w) - Inches(0.3), Inches(3),
-                     json.dumps(q.input, indent=1), size=16, mono=True, name="input")
         if kind == "quiz_a":
             value = opa_eval(q.query, q.files, q.input)
             color = THEME["true"] if value is True else THEME["false"] if value in (False, "undefined") else THEME["accent"]
-            text_box(s, left, prs.slide_height - Inches(1.2), width, Inches(0.8),
+            text_box(s, left, prs.slide_height - Inches(1.1), width, Inches(0.8),
                      f"OPA says:  {_answer_text(value)}", size=32, bold=True, color=color, name="answer",
                      align=PP_ALIGN.RIGHT)
     else:
