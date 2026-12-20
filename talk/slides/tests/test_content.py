@@ -57,3 +57,44 @@ class ContentClaimsTest(unittest.TestCase):
     def test_no_absolute_no_network_claim(self):
         text = "\n".join(b for s in SLIDES for b in s.bullets)
         self.assertNotIn("no network call", text)
+
+
+ADDED = ["We already decoupled authentication", "Check at the gateway, or everywhere?",
+         "A decision is one HTTP call", "Anything but true is a deny",
+         "Trust begins before the OPA call", "Who owns each piece?"]
+CUT = ["Policies are just files", "Functions", "contains: a rule that builds a set", "Quiz 3: AND / OR"]
+
+
+class ReferenceAdditionsTest(unittest.TestCase):
+    def test_added_slides_present_once(self):
+        titles = [s.title for s in SLIDES]
+        for t in ADDED:
+            self.assertEqual(titles.count(t), 1, t)
+
+    def test_cut_slides_gone(self):
+        titles = [s.title for s in SLIDES]
+        for t in CUT:
+            self.assertNotIn(t, titles)
+
+    def test_cheat_sheet_only_covers_what_was_taught(self):
+        sheet = next(s for s in SLIDES if s.title == "Cheat sheet")
+        text = "\n".join(sheet.bullets)
+        self.assertNotIn("contains", text)
+        self.assertNotIn("f(x)", text)
+
+    def test_http_snippet_is_what_opa_answers(self):
+        import json
+
+        from talk.slides.snippets import opa_eval
+
+        text = load_code("talk/slides/snippets/decision_http.txt")
+        request, _, response = text.partition("\n\n")
+        first, _, body = request.partition("\n")
+        method, path = first.split()
+        self.assertEqual(method, "POST")
+        self.assertTrue(path.startswith("/v1/data/"))
+        query = "data." + ".".join(path.removeprefix("/v1/data/").split("/"))
+        answer = json.loads(response.splitlines()[-1])
+        got = opa_eval(query, ("talk/slides/snippets/salary.rego", "talk/slides/snippets/salary_data.json"),
+                       json.loads(body)["input"])
+        self.assertEqual(got, answer["result"])

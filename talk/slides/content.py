@@ -32,11 +32,23 @@ SLIDES: tuple[Slide, ...] = (
         "  Usually decided inside each application, in custom code",
         "IAM tools feed authorization. The final decision is often out of our sight.",
     )),
+    S("diagram", "We already decoupled authentication", diagram="idp_decoupled",
+      bullets=("OAuth gets a token, OIDC says who you are, a JWT needs no lookup.",
+               "None of them says what you may do in this app. OPA does that part."),
+      notes="Story from Anders Eknert's talk 'Zero Trust API Authorization with OPA' (Nordic APIs, 2023): "
+            "25 years ago we moved login out of every app into an identity provider. "
+            "OPA does the same move for authorization. Okta is the first step of this story."),
     S("code", "Authorization today: hidden in every app",
       bullets=("Hard-coded group names, magic numbers, one copy per app",),
       code=(Code(SN + "scattered_authz.py.txt"),),
       notes="Ask: who can approve payments, and where is that decided? Usually: in many places, "
             "in code we never review. Inconsistent, hard to audit, slow and risky to change."),
+    S("diagram", "Check at the gateway, or everywhere?", diagram="gateway_zero_trust",
+      bullets=("A gateway check is fast, but everything behind it is an open highway.",
+               "Zero trust: every service checks, so the rules must live in one place."),
+      notes="From the same Eknert talk. Gateway model: fast, single point of failure, no checks "
+            "between services. Zero trust: each service decides; without OPA that means the same logic "
+            "copied into every language and framework, which is a nightmare to audit and to change."),
     S("diagram", "Where our tools sit", diagram="idp_opa",
       bullets=("The identity provider proves who you are. OPA decides what you may do.",)),
     S("bullets", "Enforce here, decide there", bullets=(
@@ -60,6 +72,15 @@ SLIDES: tuple[Slide, ...] = (
         "  What rules does this deployment break?",
     ), notes="From the original OPA deck: the service can be a custom app, an API gateway, "
              "a message broker, the Kubernetes API server, a CI/CD pipeline."),
+    S("code", "A decision is one HTTP call",
+      bullets=("package slides.salary + rule allow = the URL. The answer is under result.",),
+      code=(Code(SN + "decision_http.txt"),),
+      notes="This is the salary policy we read later, asked over OPA's REST API. "
+            "A test runs this exact input through OPA and checks the answer is true."),
+    S("diagram", "Anything but true is a deny", diagram="fail_closed",
+      bullets=("403: OPA said no. 503: nobody decided. Both withhold the data.",),
+      notes="An HTTP 200 from OPA is not an allow: read result. Our demo app (demo/app/app.py) does "
+            "exactly this, and demo 7 stops OPA to show the 503. Undefined comes back as {} with no result."),
     S("bullets", "Where it runs", bullets=(
         "Sidecar or host daemon next to the app, a central service, or a Go library",
         "Policy and data are held in memory",
@@ -81,14 +102,6 @@ SLIDES: tuple[Slide, ...] = (
              "Maintainers join Apple, 20 Aug 2025: https://openpolicyagent.org/blog/"
              "note-from-teemu-tim-and-torin-to-the-open-policy-agent-community-2dbbfe494371\n"
              "The reference deck we found online was from 2018: CNCF Sandbox, old syntax."),
-    S("bullets", "Policies are just files", bullets=(
-        "Stored in Git, changed through pull requests",
-        "Unit tested (opa test), formatted (opa fmt), linted (Regal)",
-        "Deployed as bundles, versioned like any code",
-        "IAM takeaway: OPA doesn't replace your IdP or IGA. It consumes what they produce.",
-    )),
-
-    # ---------------------------------------------------------------- 0:15
     S("section", "Reading Rego", bullets=("Goal: read a policy and predict its answer",)),
     S("code", "Anatomy of a policy",
       bullets=("package: a name · default: the answer if no rule matches · allow if { }: a rule",),
@@ -105,7 +118,7 @@ SLIDES: tuple[Slide, ...] = (
     S("code", "Rules with the same name are OR",
       bullets=("Any one matching rule is enough",),
       code=(Code(SN + "andor.rego"),),
-      notes="Admin needs MFA; auditor does not. We'll quiz this in a minute."),
+      notes="Admin needs MFA; auditor does not. Ask: an admin without MFA? (false)"),
     S("bullets", "input vs data", bullets=(
         "input: the request, sent with each question",
         "  who is asking, what action, which resource, context (time, device)",
@@ -117,13 +130,6 @@ SLIDES: tuple[Slide, ...] = (
       bullets=("Is there an employee whose manager list contains the caller?",),
       code=(Code(SN + "salary.rego#salary-managers"),),
       notes="some employee declares a variable; OPA tries every value that makes the lines true."),
-    S("code", "contains: a rule that builds a set",
-      bullets=("Each matching rule adds a reason. An empty set means no objections.",),
-      code=(Code("labs/06-separation-of-duties/policy.rego#sod-self-approval"),),
-      notes="This is from the separation-of-duties lab: frank can't approve his own payment."),
-    S("code", "Functions",
-      bullets=("Called like is_finance(\"carol\"); true when the body is true",),
-      code=(Code("labs/01-rego-basics/policy.rego#basics-function"),)),
     S("code", "Worked example: read your own salary",
       bullets=("\"Employees can read their own salary…\"",),
       code=(Code(SN + "salary.rego#salary-own"),),
@@ -156,21 +162,22 @@ SLIDES: tuple[Slide, ...] = (
           "Quiz 2: ABAC",
           notes="Undefined, not false: neither rule matches and there is no default. "
                 "allow still ends up false, because allow has a default."),
-    *quiz(Quiz("An admin without MFA asks. What does OPA say?", Code(SN + "andor.rego"),
-               "data.slides.andor.allow", (SN + "andor.rego",), {"role": "admin", "mfa": False},
-               expect=False),
-          "Quiz 3: AND / OR", notes="Rule 1 fails on the MFA line; rule 2 is for auditors. Default: false."),
     S("bullets", "Cheat sheet", bullets=(
         "package x.y: the policy's name; default r := v: the fallback answer",
         "r if { a; b }: r is true when a AND b are true",
         "Two rules named r: r is true when either matches (OR)",
         "input: the request · data: what OPA knows",
-        "some x in coll: search · s contains v if {…}: build a set",
-        "f(x) if {…}: a function · no match and no default: undefined",
+        "some x in coll: search a collection",
+        "No match and no default: undefined",
     )),
 
     # ---------------------------------------------------------------- 0:35
     S("section", "IAM demos", bullets=("From token to decision",)),
+    S("diagram", "Trust begins before the OPA call", diagram="trust_inputs",
+      bullets=("Verify signature, expiry, issuer and audience first: in the gateway, or in the policy.",
+               "Take the user from the verified token, never from a header or the request body."),
+      notes="OPA only knows what it is given: input is a claim, not a fact. Lab 04, next, verifies the "
+            "token inside the policy. Also ask: how fast do leavers and group changes reach OPA?"),
     S("code", "Decide from a signed token",
       bullets=("Verify signature, expiry, issuer, audience; then check the groups",),
       code=(Code("labs/04-jwt-claims/policy.rego#jwt-allow"),), demo=2),
@@ -212,6 +219,11 @@ SLIDES: tuple[Slide, ...] = (
         "Mask tokens and secrets before logging (system.log.mask)",
         "IAM takeaway: access rules become auditable artifacts",
     ), notes="Point out that the demo log contains the raw token. In production, mask it."),
+    S("diagram", "Who owns each piece?", diagram="ownership",
+      bullets=("Exercise: pick one real access decision in our environment. Who owns each piece?",),
+      notes="Let the room pick a real request (an app behind Okta, an OpenText-managed role). "
+            "Write down the policy owner, the enforcement point, the trusted data source, "
+            "and what happens when OPA is down. OPA doesn't replace the IdP or IGA: it consumes what they produce."),
 
     # ---------------------------------------------------------------- 0:56
     S("section", "Q&A", bullets=("Questions?",)),
@@ -220,7 +232,10 @@ SLIDES: tuple[Slide, ...] = (
         "Try it in the browser: play.openpolicyagent.org",
         "Linter: Regal (openpolicyagent.org/projects/regal)",
         "This talk's labs and demos: the opa-resources repo",
-    ), notes="Seed questions if the room is quiet:\n"
+    ), notes="Icons: Lucide (lucide.dev, ISC) and the OPA logo (CNCF artwork); see talk/slides/icons/LICENSE.md.\n"
+             "Video referenced on two slides: Anders Eknert, 'Zero Trust API Authorization with Open Policy "
+             "Agent', Nordic APIs Platform Summit 2023, https://www.youtube.com/watch?v=Yo5OTz92l1Y\n"
+             "Seed questions if the room is quiet:\n"
              "Does OPA replace Okta / OpenText? No. They authenticate and manage identities; OPA decides.\n"
              "Where does the data come from? Token claims, plus data pushed or pulled into OPA (bundles), "
              "for example org data exported from the IGA.\n"

@@ -275,24 +275,6 @@ def _notes(s, slide_def: Slide):
         s.notes_slide.notes_text_frame.text = "\n\n".join(parts)
 
 
-def _box(slide, x, y, w, h, text, fill=None, size=20):
-    shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
-    shape.fill.solid()
-    shape.fill.fore_color.rgb = fill or THEME["code_bg"]
-    shape.line.color.rgb = THEME["accent"]
-    shape.line.width = Pt(1.5)
-    shape.shadow.inherit = False
-    tf = shape.text_frame
-    tf.word_wrap = True
-    for i, line in enumerate(text.split("\n")):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.alignment = PP_ALIGN.CENTER
-        run = p.add_run()
-        run.text = line
-        _font(run, size if i == 0 else size - 4, THEME["text"], bold=(i == 0))
-    return shape
-
-
 def _arrow(slide, x1, y1, x2, y2, label="", label_dy=-0.45, label_dx=0.0):
     from pptx.enum.shapes import MSO_CONNECTOR
     from pptx.oxml.ns import qn
@@ -311,46 +293,144 @@ def _arrow(slide, x1, y1, x2, y2, label="", label_dy=-0.45, label_dx=0.0):
 
 
 LIGHT = RGBColor(0xE8, 0xF0, 0xFA)
+ICONS = Path(__file__).resolve().parent / "icons"  # credits: icons/LICENSE.md
+
+
+def _icon(slide, name, x, y, size=0.9):
+    path = ICONS / f"{name}.png"
+    if not path.is_file():
+        raise RenderError(f"unknown icon {name!r}: no file {path}")
+    return slide.shapes.add_picture(str(path), Inches(x), Inches(y), Inches(size), Inches(size))
+
+
+def _node(s, cx, y, icon, title, sub="", size=0.9, w=2.8):
+    """An icon centered on cx, with a bold title and a muted subtitle under it."""
+    _icon(s, icon, cx - size / 2, y, size)
+    text_box(s, Inches(cx - w / 2), Inches(y + size + 0.05), Inches(w), Inches(0.45), title, size=20,
+             bold=True, color=THEME["text"], align=PP_ALIGN.CENTER)
+    if sub:
+        text_box(s, Inches(cx - w / 2), Inches(y + size + 0.5), Inches(w), Inches(0.8), sub, size=16,
+                 color=THEME["muted"], align=PP_ALIGN.CENTER)
+
+
+def _header(s, x, y, w, text):
+    text_box(s, Inches(x), Inches(y), Inches(w), Inches(0.5), text, size=22, bold=True,
+             color=THEME["accent"], align=PP_ALIGN.CENTER)
 
 
 def _pep_pdp(s):
-    _box(s, 0.6, 3.3, 2.2, 1.2, "Request\nuser, app, agent")
-    _box(s, 4.0, 3.3, 2.8, 1.2, "Service (PEP)\nenforces")
-    _box(s, 9.4, 3.3, 2.8, 1.2, "OPA (PDP)\ndecides", fill=LIGHT)
-    _box(s, 8.4, 1.5, 2.2, 1.0, "Policy (Rego)")
-    _box(s, 11.0, 1.5, 2.0, 1.0, "Data (JSON)")
-    _arrow(s, 2.8, 3.9, 4.0, 3.9)
-    _arrow(s, 6.8, 3.6, 9.4, 3.6, "Query (JSON input)")
-    _arrow(s, 9.4, 4.2, 6.8, 4.2, "Decision (JSON)", label_dy=0.1)
-    _arrow(s, 9.5, 2.5, 10.2, 3.3)
-    _arrow(s, 12.0, 2.5, 11.4, 3.3)
+    _node(s, 1.6, 3.0, "user", "Request", "user, app, agent")
+    _node(s, 4.8, 3.0, "server", "Service (PEP)", "enforces")
+    _node(s, 10.8, 3.0, "opa", "OPA (PDP)", "decides")
+    _node(s, 9.4, 1.3, "policy", "Policy (Rego)", size=0.7, w=2.4)
+    _node(s, 12.2, 1.3, "database", "Data (JSON)", size=0.7, w=2.0)
+    _arrow(s, 2.1, 3.45, 4.3, 3.45)
+    _arrow(s, 5.3, 3.25, 10.3, 3.25, "Query (JSON input)")
+    _arrow(s, 10.3, 3.7, 5.3, 3.7, "Decision (JSON)", label_dy=0.1)
+    _arrow(s, 9.6, 2.55, 10.4, 3.0)
+    _arrow(s, 12.0, 2.55, 11.2, 3.0)
 
 
 def _idp_opa(s):
-    _box(s, 0.5, 2.8, 2.0, 1.2, "User")
-    _box(s, 3.6, 2.8, 2.8, 1.2, "Okta / NetIQ\nidentity provider")
-    _box(s, 7.4, 2.8, 2.4, 1.2, "App / API\n(PEP)")
-    _box(s, 10.8, 2.8, 2.2, 1.2, "OPA\n(PDP)", fill=LIGHT)
-    _arrow(s, 2.5, 3.4, 3.6, 3.4, "sign in")
-    _arrow(s, 6.4, 3.4, 7.4, 3.4, "token")
-    _arrow(s, 9.8, 3.4, 10.8, 3.4, "allowed?")
-    text_box(s, Inches(3.3), Inches(4.2), Inches(3.4), Inches(0.9), "Authentication\nwho you are",
-             size=20, color=THEME["accent"], align=PP_ALIGN.CENTER)
-    text_box(s, Inches(10.2), Inches(4.2), Inches(3.4), Inches(0.9), "Authorization\nwhat you may do",
-             size=20, color=THEME["accent"], align=PP_ALIGN.CENTER)
+    _node(s, 1.5, 2.6, "user", "User")
+    _node(s, 5.0, 2.6, "id-card", "Okta / NetIQ", "identity provider")
+    _node(s, 8.6, 2.6, "server", "App / API", "(PEP)")
+    _node(s, 11.9, 2.6, "opa", "OPA", "(PDP)")
+    _arrow(s, 2.0, 3.05, 4.5, 3.05, "sign in")
+    _arrow(s, 5.5, 3.05, 8.1, 3.05, "token")
+    _arrow(s, 9.1, 3.05, 11.4, 3.05, "allowed?")
+    _header(s, 2.6, 1.5, 4.8, "Authentication: who you are")
+    _header(s, 8.1, 1.5, 5.1, "Authorization: what you may do")
 
 
 def _agent_deputy(s):
-    _box(s, 0.6, 2.2, 2.2, 1.2, "User\ndave")
-    _box(s, 4.4, 2.2, 2.8, 1.2, "AI agent\nsupport-copilot")
-    _box(s, 9.8, 2.2, 2.8, 1.2, "Tool / API\ncrm.get_customer")
-    _box(s, 4.0, 4.6, 3.6, 1.3, "OPA\nallowed = agent ∩ user", fill=LIGHT)
-    _arrow(s, 2.8, 2.8, 4.4, 2.8, "asks")
-    _arrow(s, 7.2, 2.8, 9.8, 2.8, "calls on dave's behalf")
-    _arrow(s, 5.8, 3.4, 5.8, 4.6, "may I?", label_dy=-0.2, label_dx=1.0)
+    _node(s, 1.6, 1.6, "user", "User", "dave")
+    _node(s, 5.6, 1.6, "agent", "AI agent", "support-copilot")
+    _node(s, 11.2, 1.6, "globe", "Tool / API", "crm.get_customer")
+    _node(s, 8.4, 3.9, "opa", "OPA", "allowed = agent ∩ user", size=0.8, w=3.6)
+    _arrow(s, 2.1, 2.05, 5.1, 2.05, "asks")
+    _arrow(s, 6.1, 2.05, 10.7, 2.05, "calls on dave's behalf")
+    _arrow(s, 6.4, 2.6, 7.9, 4.1, "may I?", label_dy=-0.3, label_dx=1.2)
 
 
-DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_deputy": _agent_deputy}
+def _idp_decoupled(s):
+    _header(s, 0.5, 1.5, 3.4, "Before SSO")
+    _node(s, 2.2, 2.3, "server", "App", "checks passwords\nand decides access")
+    _header(s, 4.4, 1.5, 4.6, "Today")
+    _node(s, 5.1, 2.3, "id-card", "Okta / OpenText", "checks who you are", w=2.4)
+    _node(s, 7.5, 2.3, "server", "App", "trusts a signed token,\nstill decides access", w=2.4)
+    _arrow(s, 5.6, 2.75, 7.0, 2.75, "token")
+    _header(s, 9.4, 1.5, 3.6, "With OPA")
+    _node(s, 9.8, 2.3, "id-card", "IdP", "who you are", size=0.8, w=1.5)
+    _node(s, 11.2, 2.3, "server", "App", "enforces", size=0.8, w=1.5)
+    _node(s, 12.5, 2.3, "opa", "OPA", "decides", size=0.8, w=1.5)
+    _arrow(s, 10.25, 2.7, 10.75, 2.7)
+    _arrow(s, 11.65, 2.7, 12.05, 2.7)
+
+
+def _gateway_zero_trust(s):
+    _header(s, 0.5, 1.4, 5.8, "Check once at the gateway")
+    _node(s, 1.2, 2.6, "laptop", "Client", size=0.8, w=1.6)
+    _node(s, 3.1, 2.6, "gateway", "Gateway", "checks", size=0.8, w=1.8)
+    _node(s, 4.9, 1.9, "server", "Service A", size=0.7, w=1.8)
+    _node(s, 4.9, 4.0, "server", "Service B", size=0.7, w=1.8)
+    _arrow(s, 1.6, 3.0, 2.7, 3.0)
+    _arrow(s, 3.5, 2.85, 4.55, 2.25)
+    _arrow(s, 3.5, 3.15, 4.55, 4.35)
+    _arrow(s, 5.6, 2.3, 5.6, 4.3, "unchecked", label_dy=-0.2, label_dx=0.9)
+    _header(s, 7.2, 1.4, 5.8, "Check at every service")
+    _node(s, 7.9, 2.6, "laptop", "Client", size=0.8, w=1.6)
+    _node(s, 10.0, 1.9, "server", "Service A", size=0.7, w=1.8)
+    _node(s, 10.0, 4.0, "server", "Service B", size=0.7, w=1.8)
+    _icon(s, "opa", 10.6, 1.9, 0.55)
+    _icon(s, "opa", 10.6, 4.0, 0.55)
+    _arrow(s, 8.3, 2.85, 9.65, 2.25)
+    _arrow(s, 8.3, 3.15, 9.65, 4.35)
+    _arrow(s, 11.4, 2.3, 11.4, 4.3, "asks OPA too", label_dy=-0.2, label_dx=1.1)
+
+
+def _fail_closed(s):
+    rows = (
+        ("allow", '{"result": true}', "Allow: 200, send the data", THEME["true"]),
+        ("deny", '{"result": false}', "Deny: 403, OPA said no", THEME["false"]),
+        ("deny", "{}  (undefined)", "Deny: 503, no decision", THEME["false"]),
+        ("warning", "OPA unreachable or error", "Deny: 503, no decision", THEME["false"]),
+    )
+    for i, (icon, response, outcome, color) in enumerate(rows):
+        y = 1.6 + i * 1.05
+        _icon(s, icon, 0.9, y, 0.7)
+        text_box(s, Inches(1.9), Inches(y + 0.1), Inches(5.2), Inches(0.5), response, size=22, mono=True)
+        _arrow(s, 7.2, y + 0.35, 8.2, y + 0.35)
+        text_box(s, Inches(8.5), Inches(y + 0.1), Inches(4.5), Inches(0.5), outcome, size=22, bold=True,
+                 color=color)
+
+
+def _trust_inputs(s):
+    _node(s, 1.7, 1.5, "id-card", "Identity provider", "Okta / OpenText", size=0.8)
+    _node(s, 1.7, 3.9, "database", "Resource directory", "owner, classification", size=0.8)
+    _node(s, 5.7, 2.7, "server", "Gateway (PEP)", "verifies, then builds input", w=3.0)
+    _node(s, 9.0, 2.7, "json", "OPA input", "verified facts only", w=2.6)
+    _node(s, 12.0, 2.7, "opa", "OPA", "decides", w=2.0)
+    _arrow(s, 2.2, 1.9, 5.2, 3.0, "verified token", label_dy=-0.75, label_dx=0.6)
+    _arrow(s, 2.2, 4.3, 5.2, 3.4, "resource facts", label_dy=0.15)
+    _arrow(s, 6.2, 3.15, 8.5, 3.15)
+    _arrow(s, 9.5, 3.15, 11.5, 3.15)
+
+
+def _ownership(s):
+    owners = (
+        ("policy", "Policy owner", "Security / IAM:\nwrite and review the rules"),
+        ("server", "App / gateway team", "build the input, enforce,\nfail closed"),
+        ("id-card", "Data owners", "Okta, OpenText, IGA:\nkeep facts true and fresh"),
+        ("logs", "Operations", "run OPA, watch health,\nship decision logs"),
+    )
+    for i, (icon, title, sub) in enumerate(owners):
+        _node(s, 1.9 + i * 3.2, 2.2, icon, title, sub, size=1.0, w=3.1)
+
+
+DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_deputy": _agent_deputy,
+            "idp_decoupled": _idp_decoupled, "gateway_zero_trust": _gateway_zero_trust,
+            "fail_closed": _fail_closed, "trust_inputs": _trust_inputs, "ownership": _ownership}
 
 
 def draw_diagram(slide, name, prs=None):

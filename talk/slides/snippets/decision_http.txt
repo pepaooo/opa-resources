@@ -1,0 +1,7 @@
+POST /v1/data/slides/salary/allow
+{"input": {"method": "GET",
+           "path": ["salary", "bob"],
+           "user": "alice"}}
+
+HTTP/1.1 200 OK
+{"result": true}

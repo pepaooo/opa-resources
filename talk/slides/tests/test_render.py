@@ -110,6 +110,11 @@ class DiagramTest(unittest.TestCase):
         "pep_pdp": ["PEP", "PDP", "Rego"],
         "idp_opa": ["Okta", "NetIQ", "OPA"],
         "agent_deputy": ["agent ∩ user"],
+        "idp_decoupled": ["Okta", "token", "OPA"],
+        "gateway_zero_trust": ["Gateway", "OPA", "unchecked"],
+        "fail_closed": ['{"result": true}', '{"result": false}', "503", "403"],
+        "trust_inputs": ["Identity provider", "verified", "OPA"],
+        "ownership": ["Policy owner", "Operations", "fresh"],
     }
 
     def test_diagrams(self):
@@ -123,7 +128,21 @@ class DiagramTest(unittest.TestCase):
             text = all_text(slide)
             for w in words:
                 self.assertIn(w, text, name)
-            self.assertFalse(any(s.shape_type == MSO_SHAPE_TYPE.PICTURE for s in slide.shapes))
+            self.assertTrue(any(s.shape_type == MSO_SHAPE_TYPE.PICTURE for s in slide.shapes), name)
+
+    def test_icons_have_credits(self):
+        from talk.slides.render import ICONS
+
+        self.assertTrue((ICONS / "LICENSE.md").is_file())
+        self.assertIn("Lucide", (ICONS / "LICENSE.md").read_text())
+
+    def test_unknown_icon(self):
+        from talk.slides.render import _icon
+
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        with self.assertRaises(RenderError):
+            _icon(s, "no-such-icon", 0, 0)
 
     def test_unknown_diagram(self):
         with tempfile.TemporaryDirectory() as d:
