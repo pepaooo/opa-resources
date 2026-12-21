@@ -114,6 +114,8 @@ class DiagramTest(unittest.TestCase):
         "deployments": ["Sidecar", "Central service", "Go library", "In process"],
         "bundles_logs": ["Bundle service", "OPA", "Decision logs", "Policy and data"],
         "use_cases": ["Gatekeeper", "Envoy", "Conftest", "Terraform"],
+        "authz_landscape": ["Policy as code", "Policy as data", "Open Policy Agent", "Cerbos", "OpenFGA",
+                            "XACML", "AuthZEN", "Zanzibar"],
         "idp_decoupled": ["Okta", "token", "OPA"],
         "fail_closed": ['{"result": true}', '{"result": false}', "503", "403"],
         "trust_inputs": ["Identity provider", "token + action", "checks the token", "data.org", "or check it in the gateway"],

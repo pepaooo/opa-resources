@@ -36,6 +36,17 @@ SLIDES: tuple[Slide, ...] = (
         "  Usually decided inside each application, in custom code",
         "IAM tools feed authorization. The final decision is often out of our sight.",
     )),
+    S("diagram", "The authorization landscape", diagram="authz_landscape",
+      bullets=("Several engines do this job. They differ in how you write the rules.",),
+      notes="Rebuilt from 'AuthZEN: the OpenID Connect of Authorization' (Gazitt, Brossard, Farahmand; "
+            "Gartner IAM Summit London 2025).\n"
+            "Policy as code (ABAC): rules are written in a language and decide from attributes. "
+            "OPA is today's topic; Cerbos is the same family, with YAML policies built for app authorization.\n"
+            "Policy as data (ReBAC): access is stored as relationships (alice is editor of doc 1), in the "
+            "style of Google's Zanzibar paper (USENIX ATC 2019). OpenFGA is the open-source engine behind "
+            "Okta Fine Grained Authorization.\n"
+            "Standards: XACML (OASIS, 1.0 in 2003) gave us PEP/PDP; ALFA is a readable syntax for it; "
+            "AuthZEN standardizes the question, not the policy language."),
     S("diagram", "We already decoupled authentication", diagram="idp_decoupled",
       bullets=("OAuth gets a token, OIDC says who you are, a JWT needs no lookup.",
                "None of them says what you may do in this app. OPA does that part."),
@@ -75,7 +86,14 @@ SLIDES: tuple[Slide, ...] = (
       bullets=("package slides.salary + rule allow = the URL. The answer is under result.",),
       code=(Code(SN + "decision_http.txt"),),
       notes="This is the salary policy we read later, asked over OPA's REST API. "
-            "A test runs this exact input through OPA and checks the answer is true."),
+            "A test runs this exact input through OPA and checks the answer is true.\n"
+            "If someone asks about AuthZEN: the OpenID AuthZEN Authorization API (Final Specification, "
+            "January 2026) standardizes this question as POST /access/v1/evaluation with subject, action, "
+            "resource and context, answered with {\"decision\": true}. Core OPA keeps its own /v1/data API; "
+            "OPA-based engines pass the AuthZEN interop tests through a thin adapter, and so do Cerbos, "
+            "OpenFGA and Okta. Like OIDC for login, it lets apps swap engines without code changes.\n"
+            "Sources: https://openid.net/specs/authorization-api-1_0.html and "
+            "https://openid.net/authorization-api-1-0-final-specification-approved/"),
     S("diagram", "Anything but true is a deny", diagram="fail_closed",
       bullets=("403: OPA said no. 503: nobody decided. Both withhold the data.",),
       notes="An HTTP 200 from OPA is not an allow: read result. Our demo app (demo/app/app.py) does "
@@ -102,12 +120,6 @@ SLIDES: tuple[Slide, ...] = (
              "Maintainers join Apple, 20 Aug 2025: https://openpolicyagent.org/blog/"
              "note-from-teemu-tim-and-torin-to-the-open-policy-agent-community-2dbbfe494371\n"
              "The reference deck we found online was from 2018: CNCF Sandbox, old syntax."),
-    S("diagram", "Same engine, other places", diagram="use_cases",
-      bullets=("Same Rego, same engine. Only the input changes. Today we stay with application authorization.",),
-      notes="Skippable if short on time. Gatekeeper: OPA as a Kubernetes admission controller "
-            "(open-policy-agent/gatekeeper). Envoy: the opa-envoy-plugin answers Envoy's external "
-            "authorization (ext_authz) check. Conftest: runs Rego tests against Terraform plan JSON, "
-            "Kubernetes YAML and other config in CI."),
     S("section", "Reading Rego", bullets=("Goal: read a policy and predict its answer",)),
     S("code", "Anatomy of a policy",
       bullets=("package: a name · default: the answer if no rule matches · allow if { }: a rule",),
@@ -242,6 +254,12 @@ SLIDES: tuple[Slide, ...] = (
             "Write down the policy owner, the enforcement point, the trusted data source, "
             "and what happens when OPA is down. OPA doesn't replace the IdP or IGA: it consumes what they produce."),
 
+    S("diagram", "Same engine, other places", diagram="use_cases",
+      bullets=("Same Rego, same engine. Only the input changes.",),
+      notes="Skippable if short on time. Gatekeeper: OPA as a Kubernetes admission controller "
+            "(open-policy-agent/gatekeeper). Envoy: the opa-envoy-plugin answers Envoy's external "
+            "authorization (ext_authz) check. Conftest: runs Rego tests against Terraform plan JSON, "
+            "Kubernetes YAML and other config in CI."),
     S("bullets", "Tools for writing and distributing policy", bullets=(
         "Rego Playground: try a policy on sample JSON in the browser",
         "Regal: the Rego linter, finds mistakes in your editor",

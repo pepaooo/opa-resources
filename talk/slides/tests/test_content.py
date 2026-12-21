@@ -155,3 +155,27 @@ class XacmlExplainedTest(unittest.TestCase):
     def test_xacml_is_explained_where_it_appears(self):
         s = next(s for s in SLIDES if s.title == "Enforce here, decide there")
         self.assertIn("XACML, the older XML standard", "\n".join(s.bullets))
+
+
+class AuthzenTest(unittest.TestCase):
+    def slide(self, title):
+        return next(s for s in SLIDES if s.title == title)
+
+    def test_landscape_follows_authn_vs_authz(self):
+        titles = [s.title for s in SLIDES]
+        i = titles.index("Authentication vs authorization")
+        self.assertEqual(titles[i + 1], "The authorization landscape")
+        self.assertEqual(self.slide("The authorization landscape").diagram, "authz_landscape")
+
+    def test_authzen_has_no_slide_but_is_in_the_notes(self):
+        self.assertFalse(any("AuthZEN:" in s.title for s in SLIDES))
+        notes = self.slide("A decision is one HTTP call").notes
+        for fact in ("AuthZEN", "/access/v1/evaluation", "Cerbos", "OpenFGA", "January 2026"):
+            self.assertIn(fact, notes)
+
+
+class OrderTest(unittest.TestCase):
+    def test_use_cases_sit_with_tools_near_the_end(self):
+        titles = [s.title for s in SLIDES]
+        i = titles.index("Same engine, other places")
+        self.assertEqual(titles[i + 1], "Tools for writing and distributing policy")

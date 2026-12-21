@@ -480,6 +480,45 @@ def _idp_decoupled(s):
     _arrow(s, 11.65, 2.7, 12.05, 2.7)
 
 
+def _panel(s, x, w, title, names, fill):
+    box = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(3.0), Inches(w), Inches(2.95))
+    box.adjustments[0] = 0.06
+    box.fill.solid()
+    box.fill.fore_color.rgb = fill
+    box.line.fill.background()
+    box.shadow.inherit = False
+    text_box(s, Inches(x), Inches(3.1), Inches(w), Inches(0.5), title, size=22, bold=True,
+             color=THEME["accent"], align=PP_ALIGN.CENTER)
+    for i, (name, note, strong) in enumerate(names):
+        cx = x + w / 4 + (i % 2) * w / 2
+        y = 3.8 + (i // 2) * 1.0
+        text_box(s, Inches(cx - w / 4), Inches(y), Inches(w / 2), Inches(0.45), name, size=22 if strong else 20,
+                 bold=strong, color=THEME["text"] if strong else THEME["muted"], align=PP_ALIGN.CENTER)
+        text_box(s, Inches(cx - w / 4), Inches(y + 0.4), Inches(w / 2), Inches(0.4), note, size=15,
+                 color=THEME["muted"], align=PP_ALIGN.CENTER)
+
+
+def _authz_landscape(s):
+    text_box(s, Inches(0.6), Inches(1.4), Inches(12.1), Inches(0.4), "Standards", size=16, bold=True,
+             color=THEME["muted"], align=PP_ALIGN.CENTER)
+    for cx, name, sub in ((2.6, "XACML", "OASIS, 2003 · XML"), (6.67, "ALFA", "2014 · readable XACML"),
+                          (10.7, "AuthZEN", "OpenID, final 2026 · the API")):
+        text_box(s, Inches(cx - 1.8), Inches(1.8), Inches(3.6), Inches(0.5), name, size=24, bold=True,
+                 color=THEME["text"], align=PP_ALIGN.CENTER)
+        text_box(s, Inches(cx - 1.8), Inches(2.25), Inches(3.6), Inches(0.4), sub, size=15,
+                 color=THEME["muted"], align=PP_ALIGN.CENTER)
+    _arrow(s, 3.9, 2.05, 5.4, 2.05)
+    _arrow(s, 7.95, 2.05, 9.4, 2.05)
+    _panel(s, 0.6, 5.9, "Policy as code (ABAC)", (
+        ("Open Policy Agent", "today's talk", True), ("Cerbos", "", True),
+        ("Cedar", "AWS", False), ("Casbin", "", False)), RGBColor(0xEE, 0xF1, 0xF4))
+    _panel(s, 6.8, 5.9, "Policy as data (ReBAC)", (
+        ("OpenFGA", "Okta · Zanzibar-style", True), ("SpiceDB", "Zanzibar-style", False),
+        ("Ory Keto", "Zanzibar-style", False), ("Oso", "", False)), LIGHT)
+    _icon(s, "opa", 0.85, 3.08, 0.55)
+    _icon(s, "database", 7.05, 3.12, 0.5)
+
+
 def _fail_closed(s):
     rows = (
         ("allow", '{"result": true}', "Allow: 200, send the data", THEME["true"]),
@@ -522,7 +561,7 @@ def _ownership(s):
 
 DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_delegation": _agent_delegation,
             "idp_decoupled": _idp_decoupled, "three_pains": _three_pains, "xacml_roles": _xacml_roles,
-            "deployments": _deployments, "bundles_logs": _bundles_logs, "use_cases": _use_cases,
+            "deployments": _deployments, "authz_landscape": _authz_landscape, "bundles_logs": _bundles_logs, "use_cases": _use_cases,
             "fail_closed": _fail_closed, "trust_inputs": _trust_inputs, "ownership": _ownership}
 
 
