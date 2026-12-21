@@ -12,14 +12,15 @@ from pathlib import Path
 
 from pptx import Presentation
 
-from .content import SLIDES
+from . import content, content_es
 from .snippets import load_code
 
 OLD_SYNTAX = (re.compile(r"= true \{"), re.compile(r"^\s*[a-z_]\w*\s*\{\s*$", re.M))
 
 
-def check(path: Path, length: int) -> list[str]:
+def check(path: Path, length: int, lang: str = "en") -> list[str]:
     """Return one message per problem; an empty list means the deck is OK."""
+    SLIDES = content_es.SLIDES if lang == "es" else content.SLIDES
     slides = list(Presentation(str(path)).slides)
     errors = []
     if len(slides) != len(SLIDES):
@@ -52,8 +53,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("path", type=Path)
     parser.add_argument("--length", type=int, choices=(60, 90), default=60)
+    parser.add_argument("--lang", choices=("en", "es"), default="en")
     args = parser.parse_args(argv)
-    errors = check(args.path, args.length)
+    errors = check(args.path, args.length, args.lang)
     for e in errors:
         print(e, file=sys.stderr)
     print(f"{args.path}: {'OK' if not errors else f'{len(errors)} problem(s)'}")

@@ -13,9 +13,12 @@ if __package__ in (None, ""):  # run as a script: make `talk.slides` importable
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "talk.slides"
 
-from talk.slides.content import SLIDES  # noqa: E402
+from talk.slides import content, content_es  # noqa: E402
 from talk.slides.render import RenderError, render  # noqa: E402
 from talk.slides.snippets import REPO  # noqa: E402
+
+# The Spanish deck is built on the company template by default (it is not in git).
+ES_TEMPLATE = REPO / "reference" / "20260312 TemplateoptimaLatam.pptx"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,10 +27,21 @@ def main(argv: list[str] | None = None) -> int:
                         help="60 hides extension slides; 90 shows them")
     parser.add_argument("--template", type=Path, help="company .pptx template to build on")
     parser.add_argument("--out", type=Path, help="output path")
+    parser.add_argument("--lang", choices=("en", "es"), default="en", help="deck language")
+    parser.add_argument("--no-template", action="store_true", help="es: build without the company template")
     args = parser.parse_args(argv)
-    out = args.out or REPO / "talk" / "slides" / "out" / f"opa-talk-{args.length}.pptx"
+    SLIDES = content_es.SLIDES if args.lang == "es" else content.SLIDES
+    demos = content_es.DEMOS if args.lang == "es" else None
+    template = args.template
+    if args.lang == "es" and template is None and not args.no_template:
+        if not ES_TEMPLATE.is_file():
+            print(f"error: company template not found: {ES_TEMPLATE} (or pass --no-template)", file=sys.stderr)
+            return 1
+        template = ES_TEMPLATE
+    suffix = "-es" if args.lang == "es" else ""
+    out = args.out or REPO / "talk" / "slides" / "out" / f"opa-talk-{args.length}{suffix}.pptx"
     try:
-        render(SLIDES, out, length=args.length, template=args.template)
+        render(SLIDES, out, length=args.length, template=template, lang=args.lang, demos=demos)
     except RenderError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

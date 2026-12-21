@@ -14,6 +14,7 @@ from pptx.util import Emu, Inches, Pt
 
 from .demos import load_demo
 from .highlight import tokenize
+from .i18n import LABELS_ES, NEUTRAL, NOTES
 from .model import Slide
 from .snippets import SnippetError, load_code, opa_eval
 
@@ -36,6 +37,21 @@ LAYOUTS = {
     "quiz": "Title Only",
     "table": "Title Only",
 }
+
+# Layouts in the Optima LatAm template: a light cover, a light chapter page, and a
+# white page with only the small logo (bottom right) for everything else (our own design on top).
+OPTIMA_LAYOUTS = {k: "1_SinContenido02" for k in LAYOUTS}
+OPTIMA_LAYOUTS.update({"title": "TituloPresentacion03", "section": "EntradaCapitulo02"})
+# Placeholder idx for (title, subtitle) on the template's cover and chapter layouts.
+OPTIMA_SLOTS = {"TituloPresentacion03": (10, 11), "EntradaCapitulo02": (10, 2)}
+
+# The Optima content layout has its logo in the bottom-right corner (x >= 11.1in, y >= 6.4in):
+# while it is in use, captions and tables stay out of that corner.
+_LOGO_CORNER = False
+
+# Diagram labels are translated while a diagram is drawn; unknown labels are collected here.
+_LABELS: dict[str, str] | None = None
+MISSING_LABELS: set[str] = set()
 
 THEME = {
     "accent": RGBColor(0x1F, 0x5F, 0xAD),
@@ -95,8 +111,19 @@ def _font(run, size, color=None, bold=False, mono=False):
     run.font.color.rgb = color or THEME["text"]
 
 
+def _t(text: str) -> str:
+    if _LABELS is None:
+        return text
+    if text in _LABELS:
+        return _LABELS[text]
+    if text not in NEUTRAL:
+        MISSING_LABELS.add(text)
+    return text
+
+
 def text_box(slide, left, top, width, height, text, size=20, color=None, bold=False,
              mono=False, align=None, name=None):
+    text = _t(text)
     box = slide.shapes.add_textbox(left, top, width, height)
     if name:
         box.name = name
@@ -139,7 +166,20 @@ def _code_height(code: str, size: int = CODE_PT) -> Emu:
     return Inches(0.3) + Pt(size * 1.25) * len(code.split("\n"))
 
 
-def _set_title(slide, title):
+def _set_title(slide, title, kind=None, prs=None):
+    slots = OPTIMA_SLOTS.get(slide.slide_layout.name)
+    if slots:  # the template's own cover / chapter placeholders keep the template's style
+        for ph in slide.placeholders:
+            if ph.placeholder_format.idx == slots[0]:
+                ph.text = title
+                if kind == "title":  # the cover's default size is for short titles
+                    for r in (r for p in ph.text_frame.paragraphs for r in p.runs):
+                        r.font.size = Pt(40)
+        return
+    if slide.shapes.title is None and prs is not None:  # a background-only layout: draw our title
+        text_box(slide, Inches(0.6), Inches(0.35), prs.slide_width - Inches(1.2), Inches(0.9), title,
+                 size=TITLE_PT, bold=True, color=THEME["accent"], name="title")
+        return
     if slide.shapes.title is not None:
         slide.shapes.title.text = title
         for p in slide.shapes.title.text_frame.paragraphs:
@@ -153,9 +193,21 @@ def _set_title(slide, title):
                 p.alignment = PP_ALIGN.LEFT
 
 
+def _bullet_marker(p, level):
+    """A bullet like the default template's, for text boxes (no body placeholder to inherit from)."""
+    from pptx.oxml.ns import qn
+
+    pPr = p._p.get_or_add_pPr()
+    pPr.set("marL", str(Inches(0.35 + 0.45 * level)))
+    pPr.set("indent", str(-Inches(0.3 if level == 0 else 0.22)))
+    bu = pPr.makeelement(qn("a:buChar"), {"char": "•" if level == 0 else "–"})
+    pPr.append(bu)
+
+
 def _bullets(slide, bullets, prs):
     body = next((ph for ph in slide.placeholders if ph.placeholder_format.idx == 1), None)
-    if body is None:
+    boxed = body is None
+    if boxed:
         body = text_box(slide, Inches(0.8), Inches(1.6), prs.slide_width - Inches(1.6), Inches(5), "")
     tf = body.text_frame
     tf.clear()
@@ -165,6 +217,8 @@ def _bullets(slide, bullets, prs):
         run = p.add_run()
         run.text = b.strip()
         _font(run, 26 if p.level == 0 else 22, THEME["text"] if p.level == 0 else THEME["muted"])
+        if boxed:
+            _bullet_marker(p, p.level)
 
 
 def _answer_text(value) -> str:
@@ -191,21 +245,24 @@ def _widescreen(s, prs, kind):
             ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(1.6), W - Inches(1.6), H - Inches(2.2)
 
 
-def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
-    layout = _layout(prs, slide_def.layout)
+def _render_slide(prs, slide_def: Slide, widescreen: bool = False, lang: str = "en",
+                  demos: dict | None = None, layouts: dict | None = None):
+    layout = _layout(prs, slide_def.layout, layouts)
     s = prs.slides.add_slide(layout)
     if widescreen:
         _widescreen(s, prs, slide_def.layout)
-    _set_title(s, slide_def.title)
+    _set_title(s, slide_def.title, slide_def.layout, prs)
     W = prs.slide_width
     left, top, width = Inches(0.6), Inches(1.5), W - Inches(1.2)
 
     kind = slide_def.layout
+    slots = OPTIMA_SLOTS.get(s.slide_layout.name)
     if kind in ("title", "section"):
-        sub = next((ph for ph in s.placeholders if ph.placeholder_format.idx == 1), None)
+        sub_idx = slots[1] if slots else 1
+        sub = next((ph for ph in s.placeholders if ph.placeholder_format.idx == sub_idx), None)
         if sub is not None:
             sub.text = "\n".join(slide_def.bullets)
-            for p in sub.text_frame.paragraphs:
+            for p in ([] if slots else sub.text_frame.paragraphs):
                 for r in p.runs:
                     _font(r, 24, THEME["muted"])
     elif kind == "bullets":
@@ -232,9 +289,10 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
             text_box(s, x, top, width - code_w - Inches(0.4), Inches(4.5),
                      "\n\n".join(slide_def.bullets), size=20, color=THEME["text"])
     elif kind == "diagram":
-        draw_diagram(s, slide_def.diagram, prs)
+        draw_diagram(s, slide_def.diagram, prs, lang)
         if slide_def.bullets:
-            text_box(s, left, prs.slide_height - Inches(1.3), width, Inches(0.8),
+            text_box(s, left, prs.slide_height - Inches(1.3),
+                     min(width, Inches(10.3)) if _LOGO_CORNER else width, Inches(0.8),
                      "\n".join(slide_def.bullets), size=22, color=THEME["muted"])
     elif kind == "table":
         _table(s, slide_def.bullets)
@@ -255,13 +313,13 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
     if slide_def.tier == "extension":
         text_box(s, W - Inches(1.6), Inches(0.2), Inches(1.3), Inches(0.4), "Extra", size=14, bold=True,
                  color=THEME["muted"], align=PP_ALIGN.RIGHT, name="extra")
-    _notes(s, slide_def)
+    _notes(s, slide_def, lang, demos)
     return s
 
 
 def _table(s, rows):
     """First row: column headers. Other rows: 'code | meaning'."""
-    step = min(0.72, 4.9 / max(len(rows) - 1, 1))
+    step = min(0.72, (4.2 if _LOGO_CORNER else 4.9) / max(len(rows) - 1, 1))
     for i, row in enumerate(rows):
         code, meaning = row.split(" | ")
         y = Inches(1.45 + (0 if i == 0 else 0.15 + i * step))
@@ -282,25 +340,27 @@ def _table(s, rows):
         text_box(s, Inches(6.7), y, Inches(6.0), Inches(0.5), meaning, size=21, name="table-meaning")
 
 
-def _quiz_answer(slide_def: Slide) -> str:
+def _quiz_answer(slide_def: Slide, lang: str = "en") -> str:
     q = slide_def.quiz
     value = opa_eval(q.query, q.files, q.input)
     if q.expect is not None and value != q.expect:
         raise RenderError(f"slide {slide_def.title!r}: OPA answered {_answer_text(value)}, "
                           f"content expects {_answer_text(q.expect)}")
-    return f"Ask the room first. Answer: OPA says {_answer_text(value)}"
+    return NOTES[lang]["quiz"].format(answer=_answer_text(value))
 
 
-def _notes(s, slide_def: Slide):
-    parts = [_quiz_answer(slide_def)] if slide_def.quiz else []
+def _notes(s, slide_def: Slide, lang: str = "en", demos: dict | None = None):
+    words = NOTES[lang]
+    parts = [_quiz_answer(slide_def, lang)] if slide_def.quiz else []
     parts += [slide_def.notes] if slide_def.notes else []
     if slide_def.demo is not None:
         d = load_demo(slide_def.demo)
-        parts.append(f"Demo {d.number}: {d.title}")
+        title, say, expect = (demos or {}).get(d.number, (d.title, d.say, d.expect))
+        parts.append(f"{words['demo']} {d.number}: {title}")
         parts.extend(d.commands)
-        parts.append(f"Say: {d.say}")
-        if d.expect:
-            parts.append(f"Expect: {d.expect}")
+        parts.append(f"{words['say']}: {say}")
+        if expect:
+            parts.append(f"{words['expect']}: {expect}")
     if parts:
         s.notes_slide.notes_text_frame.text = "\n\n".join(parts)
 
@@ -565,14 +625,19 @@ DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_delegation": _agent
             "fail_closed": _fail_closed, "trust_inputs": _trust_inputs, "ownership": _ownership}
 
 
-def draw_diagram(slide, name, prs=None):
+def draw_diagram(slide, name, prs=None, lang="en"):
+    global _LABELS
     if name not in DIAGRAMS:
         raise RenderError(f"unknown diagram {name!r}; known: {', '.join(DIAGRAMS)}")
-    DIAGRAMS[name](slide)
+    _LABELS = LABELS_ES if lang == "es" else None
+    try:
+        DIAGRAMS[name](slide)
+    finally:
+        _LABELS = None
 
 
-def _layout(prs, kind):
-    wanted = LAYOUTS[kind]
+def _layout(prs, kind, layouts=None):
+    wanted = (layouts or LAYOUTS)[kind]
     for layout in prs.slide_layouts:
         if layout.name == wanted:
             return layout
@@ -580,35 +645,64 @@ def _layout(prs, kind):
     raise RenderError(f"template has no layout named {wanted!r}; available: {names}")
 
 
-def render(slides: Sequence[Slide], out: Path, length: int = 60, template: Path | None = None) -> None:
-    """Build the deck. Extension slides are hidden when ``length`` is 60."""
+def _drop_unused_layouts(prs, used: set[str]) -> None:
+    """Keep only the template layouts the deck uses, so its sample media is not shipped."""
+    for layout in list(prs.slide_layouts):
+        if layout.name not in used:
+            prs.slide_layouts.remove(layout)
+
+
+def _drop_empty_placeholders(slide) -> None:
+    for ph in list(slide.placeholders):
+        if not (ph.has_text_frame and ph.text_frame.text.strip()):
+            ph._element.getparent().remove(ph._element)
+
+
+def render(slides: Sequence[Slide], out: Path, length: int = 60, template: Path | None = None,
+           lang: str = "en", demos: dict | None = None) -> None:
+    """Build the deck. Extension slides are hidden when ``length`` is 60.
+
+    With the Optima LatAm template, slides go on its minimal layouts (OPTIMA_LAYOUTS);
+    with another template, on the layouts named in LAYOUTS.
+    """
+    global _LOGO_CORNER
+    MISSING_LABELS.clear()
     for sd in slides:
         try:
             _validate(sd)
         except SnippetError as e:
             raise RenderError(f"slide {sd.title!r}: {e}") from e
 
+    layouts = LAYOUTS
     if template:
         prs = Presentation(str(template))
         sld_ids = prs.slides._sldIdLst
         for sld_id in list(sld_ids):  # start from the template's layouts only
             prs.part.drop_rel(sld_id.rId)
             sld_ids.remove(sld_id)
+        names = {l.name for l in prs.slide_layouts}
+        if set(OPTIMA_LAYOUTS.values()) <= names:
+            layouts = OPTIMA_LAYOUTS
+            _drop_unused_layouts(prs, {layouts[sd.layout] for sd in slides})
     else:
         prs = Presentation()
         prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
 
     for kind in {sd.layout for sd in slides}:
-        _layout(prs, kind)
+        _layout(prs, kind, layouts)
+    _LOGO_CORNER = layouts is OPTIMA_LAYOUTS
 
     for sd in slides:
         try:
-            s = _render_slide(prs, sd, widescreen=template is None)
+            s = _render_slide(prs, sd, widescreen=template is None, lang=lang, demos=demos, layouts=layouts)
         except SnippetError as e:
             raise RenderError(f"slide {sd.title!r}: {e}") from e
+        if layouts is OPTIMA_LAYOUTS:
+            _drop_empty_placeholders(s)
         if sd.tier == "extension" and length == 60:
             s._element.set("show", "0")
 
+    _LOGO_CORNER = False
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(out))

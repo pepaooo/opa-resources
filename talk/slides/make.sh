@@ -23,3 +23,12 @@ for length in 60 90; do
   "$VENV/bin/python" talk/slides/build.py --length "$length"
   "$VENV/bin/python" -m talk.slides.check "talk/slides/out/opa-talk-$length.pptx" --length "$length"
 done
+
+# Spanish deck on the company template (reference/ is not in git: skipped if absent).
+if [ -f "reference/20260312 TemplateoptimaLatam.pptx" ]; then
+  echo "==> build --lang es"
+  "$VENV/bin/python" talk/slides/build.py --lang es
+  "$VENV/bin/python" -m talk.slides.check talk/slides/out/opa-talk-60-es.pptx --lang es
+else
+  echo "==> skip --lang es: company template not found in reference/"
+fi
