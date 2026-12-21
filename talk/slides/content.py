@@ -24,7 +24,11 @@ SLIDES: tuple[Slide, ...] = (
     ), notes="60 minutes. Demos are live; recordings are in talk/recorded/ if anything fails."),
 
     # ---------------------------------------------------------------- 0:02
-    S("section", "The problem", bullets=("Authorization is scattered",)),
+    S("diagram", "The problem: authorization is scattered", diagram="three_pains",
+      bullets=("Identity is centralized in Okta and OpenText. Access rules are not.",),
+      notes="Three pains your team already feels: every app interprets groups its own way, "
+            "nobody can answer 'who can approve payments?' without reading code, "
+            "and changing a rule means a release of every app. The next slides show where this comes from."),
     S("bullets", "Authentication vs authorization", bullets=(
         "Authentication: who are you?",
         "  Okta, OpenText / NetIQ: SSO, MFA, identities, groups, tokens",
@@ -43,20 +47,15 @@ SLIDES: tuple[Slide, ...] = (
       code=(Code(SN + "scattered_authz.py.txt"),),
       notes="Ask: who can approve payments, and where is that decided? Usually: in many places, "
             "in code we never review. Inconsistent, hard to audit, slow and risky to change."),
-    S("diagram", "Check at the gateway, or everywhere?", diagram="gateway_zero_trust",
-      bullets=("A gateway check is fast, but everything behind it is an open highway.",
-               "Zero trust: every service checks, so the rules must live in one place."),
-      notes="From the same Eknert talk. Gateway model: fast, single point of failure, no checks "
-            "between services. Zero trust: each service decides; without OPA that means the same logic "
-            "copied into every language and framework, which is a nightmare to audit and to change."),
     S("diagram", "Where our tools sit", diagram="idp_opa",
       bullets=("The identity provider proves who you are. OPA decides what you may do.",)),
-    S("bullets", "Enforce here, decide there", bullets=(
-        "PEP, policy enforcement point: the app or gateway asks, then obeys",
-        "PDP, policy decision point: a policy engine answers",
-        "Same idea as XACML, with JSON and code instead of XML",
-        "IAM takeaway: authorization logic is IAM's business too",
-    )),
+    S("diagram", "Enforce here, decide there", diagram="xacml_roles",
+      bullets=("The same roles as XACML, with JSON and Rego instead of XML.",),
+      notes="These four words come back on every diagram from here on. IAM takeaway: authorization "
+            "logic is IAM's business too.\n"
+            "If someone asks 'why not just check at the API gateway?': a gateway check is fast, but "
+            "service-to-service calls behind it go unchecked. Zero trust means every service asks, and "
+            "OPA keeps that one set of rules instead of a copy in every service (Eknert talk, 2023)."),
 
     # ---------------------------------------------------------------- 0:08
     S("section", "What OPA is", bullets=("A general-purpose policy engine",)),
@@ -81,14 +80,15 @@ SLIDES: tuple[Slide, ...] = (
       bullets=("403: OPA said no. 503: nobody decided. Both withhold the data.",),
       notes="An HTTP 200 from OPA is not an allow: read result. Our demo app (demo/app/app.py) does "
             "exactly this, and demo 7 stops OPA to show the 503. Undefined comes back as {} with no result."),
-    S("bullets", "Where it runs", bullets=(
-        "Sidecar or host daemon next to the app, a central service, or a Go library",
-        "Policy and data are held in memory",
-        "  Decisions are typically well under a millisecond, with no external calls during evaluation",
-        "Management APIs",
-        "  Bundles: push policy and data to OPA",
-        "  Status and decision logs: report back what was decided",
-    )),
+    S("diagram", "Where it runs", diagram="deployments",
+      bullets=("Policy and data are held in memory: decisions typically take well under a millisecond.",),
+      notes="Pick by latency, availability and who operates it. Sidecar is the common default: "
+            "no network hop, and it keeps working if a central service is down. "
+            "No external calls during evaluation, unless a policy explicitly uses http.send."),
+    S("diagram", "Distribute policy and observe its use", diagram="bundles_logs",
+      bullets=("Management traffic and decision traffic are separate: a slow bundle server never blocks a decision.",),
+      notes="Bundles: OPA polls a bundle server for policy and data, and keeps deciding with the last good "
+            "bundle. Status and decision logs report back what was loaded and what was decided."),
     S("bullets", "OPA today", bullets=(
         "Open source (Apache 2.0); CNCF graduated project since February 2021",
         "OPA 1.0, December 2024: the modern Rego syntax you'll see today",
@@ -102,6 +102,12 @@ SLIDES: tuple[Slide, ...] = (
              "Maintainers join Apple, 20 Aug 2025: https://openpolicyagent.org/blog/"
              "note-from-teemu-tim-and-torin-to-the-open-policy-agent-community-2dbbfe494371\n"
              "The reference deck we found online was from 2018: CNCF Sandbox, old syntax."),
+    S("diagram", "Same engine, other places", diagram="use_cases",
+      bullets=("Same Rego, same engine. Only the input changes. Today we stay with application authorization.",),
+      notes="Skippable if short on time. Gatekeeper: OPA as a Kubernetes admission controller "
+            "(open-policy-agent/gatekeeper). Envoy: the opa-envoy-plugin answers Envoy's external "
+            "authorization (ext_authz) check. Conftest: runs Rego tests against Terraform plan JSON, "
+            "Kubernetes YAML and other config in CI."),
     S("section", "Reading Rego", bullets=("Goal: read a policy and predict its answer",)),
     S("code", "Anatomy of a policy",
       bullets=("package: a name · default: the answer if no rule matches · allow if { }: a rule",),
@@ -140,7 +146,7 @@ SLIDES: tuple[Slide, ...] = (
     *quiz(Quiz("Can alice read bob's salary?", Code(SN + "salary.rego#salary-managers"),
                "data.slides.salary.allow", SALARY_FILES,
                {"method": "GET", "path": ["salary", "bob"], "user": "alice"}, expect=True),
-          "Worked example",
+          "Worked example: your turn",
           notes="alice is in bob's manager list, so rule 2 matches. bob reading his own: true (rule 1). "
                 "dave: false, he is neither bob nor one of bob's managers."),
     S("two_code", "Old syntax you'll still see online", old_syntax=True,
@@ -190,8 +196,12 @@ SLIDES: tuple[Slide, ...] = (
 
     # ---------------------------------------------------------------- 0:43
     S("section", "AI authorization", bullets=("Agents are a new kind of identity",)),
-    S("diagram", "AI agents act on behalf of people", diagram="agent_deputy",
-      bullets=("Risk: the confused deputy, an agent doing for you what you may not do yourself",)),
+    S("diagram", "AI agents act on behalf of people", diagram="agent_delegation",
+      bullets=("Risk: the confused deputy, an agent doing for you what you may not do yourself.",
+               "The common pattern: tool calls pass a gateway that asks OPA about user and agent."),
+      notes="The agent never calls the tool directly. Its tool call carries the user's token (or a "
+            "delegated one) and the agent's identity. The gateway, often an MCP server or API gateway, "
+            "asks OPA, and OPA allows only what both the agent and the user may do. Next slide: that rule."),
     S("code", "Effective rights = agent ∩ user",
       bullets=("Simplified from lab 07: the agent never adds rights",),
       code=(Code(SN + "agent.rego#agent-effective"),), demo=5),
@@ -224,6 +234,16 @@ SLIDES: tuple[Slide, ...] = (
       notes="Let the room pick a real request (an app behind Okta, an OpenText-managed role). "
             "Write down the policy owner, the enforcement point, the trusted data source, "
             "and what happens when OPA is down. OPA doesn't replace the IdP or IGA: it consumes what they produce."),
+
+    S("bullets", "Tools for writing and distributing policy", bullets=(
+        "Rego Playground: try a policy on sample JSON in the browser",
+        "Regal: the Rego linter, finds mistakes in your editor",
+        "Conftest: test Terraform plans and Kubernetes files in CI",
+        "OPA Control Plane (OCP): build and publish policy bundles",
+    ), notes="Skippable if short on time. Playground: play.openpolicyagent.org. "
+             "Regal: openpolicyagent.org/projects/regal. "
+             "OCP: openpolicyagent.org/docs/ocp; it moved from Styra into the CNCF OPA GitHub "
+             "organization after August 2025, and it is still young (0.x releases)."),
 
     # ---------------------------------------------------------------- 0:56
     S("section", "Q&A", bullets=("Questions?",)),

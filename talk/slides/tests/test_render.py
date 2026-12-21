@@ -54,15 +54,14 @@ class RenderTest(unittest.TestCase):
     def test_quiz_answer_from_opa(self):
         q = Quiz("Can alice read bob's salary?", Code(SALARY + "#salary-managers"), "data.slides.salary.allow", SALARY_FILES, ALICE)
         deck = list(self.build(list(quiz(q, "Quiz"))).slides)
-        self.assertEqual(len(deck), 2)
+        self.assertEqual(len(deck), 1)
         self.assertNotIn("true", all_text(deck[0]).split())
-        answer = [s for s in deck[1].shapes if s.name == "answer"][0]
-        self.assertIn("true", answer.text_frame.text)
+        self.assertIn("Answer: OPA says true", deck[0].notes_slide.notes_text_frame.text)
 
     def test_undefined_answer(self):
         q = Quiz("?", Code(ANDOR), "data.slides.salary.nope", (SALARY,))
         deck = list(self.build(list(quiz(q, "Quiz"))).slides)
-        self.assertIn("undefined", all_text(deck[1]))
+        self.assertIn("Answer: OPA says undefined", deck[0].notes_slide.notes_text_frame.text)
 
     def test_demo_notes(self):
         deck = list(self.build([Slide("bullets", "Two IdPs", bullets=("x",), demo=3)]).slides)
@@ -109,9 +108,13 @@ class DiagramTest(unittest.TestCase):
     EXPECTED = {
         "pep_pdp": ["PEP", "PDP", "Rego"],
         "idp_opa": ["Okta", "NetIQ", "OPA"],
-        "agent_deputy": ["agent ∩ user"],
+        "agent_delegation": ["AI agent", "Gateway (PEP)", "agent ∩ user", "if allowed"],
+        "three_pains": ["Copied in every app", "Nobody can audit it", "Change needs a release"],
+        "xacml_roles": ["PEP", "PDP", "PAP", "PIP", "Git", "JWT"],
+        "deployments": ["Sidecar", "Central service", "Go library", "In process"],
+        "bundles_logs": ["Bundle service", "OPA", "Decision logs", "Policy and data"],
+        "use_cases": ["Gatekeeper", "Envoy", "Conftest", "Terraform"],
         "idp_decoupled": ["Okta", "token", "OPA"],
-        "gateway_zero_trust": ["Gateway", "OPA", "unchecked"],
         "fail_closed": ['{"result": true}', '{"result": false}', "503", "403"],
         "trust_inputs": ["Identity provider", "verified", "OPA"],
         "ownership": ["Policy owner", "Operations", "fresh"],

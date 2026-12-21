@@ -6,7 +6,7 @@ from talk.slides import build
 from talk.slides.content import SLIDES
 from talk.slides.snippets import load_code
 
-SECTIONS = ["The problem", "What OPA is", "Reading Rego", "IAM demos", "AI authorization",
+SECTIONS = ["What OPA is", "Reading Rego", "IAM demos", "AI authorization",
             "Policy as code and audit", "Q&A"]
 
 
@@ -59,7 +59,7 @@ class ContentClaimsTest(unittest.TestCase):
         self.assertNotIn("no network call", text)
 
 
-ADDED = ["We already decoupled authentication", "Check at the gateway, or everywhere?",
+ADDED = ["We already decoupled authentication",
          "A decision is one HTTP call", "Anything but true is a deny",
          "Trust begins before the OPA call", "Who owns each piece?"]
 CUT = ["Policies are just files", "Functions", "contains: a rule that builds a set", "Quiz 3: AND / OR"]
@@ -98,3 +98,44 @@ class ReferenceAdditionsTest(unittest.TestCase):
         got = opa_eval(query, ("talk/slides/snippets/salary.rego", "talk/slides/snippets/salary_data.json"),
                        json.loads(body)["input"])
         self.assertEqual(got, answer["result"])
+
+
+class NineChangesTest(unittest.TestCase):
+    def titles(self):
+        return [s.title for s in SLIDES]
+
+    def slide(self, title):
+        return next(s for s in SLIDES if s.title == title)
+
+    def test_problem_slide_shows_three_pains(self):
+        s = SLIDES[2]
+        self.assertEqual((s.layout, s.diagram), ("diagram", "three_pains"))
+        self.assertIn("scattered", s.title)
+
+    def test_gateway_slide_deleted_but_kept_in_notes(self):
+        self.assertNotIn("Check at the gateway, or everywhere?", self.titles())
+        self.assertIn("gateway", self.slide("Enforce here, decide there").notes)
+
+    def test_pep_pdp_slide_is_a_roles_table(self):
+        self.assertEqual(self.slide("Enforce here, decide there").diagram, "xacml_roles")
+
+    def test_where_it_runs_split_in_two_diagrams(self):
+        self.assertEqual(self.slide("Where it runs").diagram, "deployments")
+        self.assertEqual(self.slide("Distribute policy and observe its use").diagram, "bundles_logs")
+
+    def test_each_quiz_is_one_slide_with_answer_in_notes(self):
+        quizzes = [s for s in SLIDES if s.quiz]
+        self.assertEqual(len(quizzes), 3)
+        self.assertFalse(any(t.endswith(": answer") for t in self.titles()))
+
+    def test_agent_slide_shows_the_gateway_pattern(self):
+        self.assertEqual(self.slide("AI agents act on behalf of people").diagram, "agent_delegation")
+
+    def test_other_use_cases(self):
+        s = self.slide("Same engine, other places")
+        self.assertEqual(s.diagram, "use_cases")
+
+    def test_tools_slide(self):
+        text = "\n".join(self.slide("Tools for writing and distributing policy").bullets)
+        for tool in ("Rego Playground", "Regal", "Conftest", "OPA Control Plane"):
+            self.assertIn(tool, text)

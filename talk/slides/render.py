@@ -33,8 +33,7 @@ LAYOUTS = {
     "code": "Title Only",
     "two_code": "Title Only",
     "diagram": "Title Only",
-    "quiz_q": "Title Only",
-    "quiz_a": "Title Only",
+    "quiz": "Title Only",
 }
 
 THEME = {
@@ -232,7 +231,7 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
         if slide_def.bullets:
             text_box(s, left, prs.slide_height - Inches(1.3), width, Inches(0.8),
                      "\n".join(slide_def.bullets), size=22, color=THEME["muted"])
-    elif kind in ("quiz_q", "quiz_a"):
+    elif kind == "quiz":
         q = slide_def.quiz
         code = load_code(q.code.ref)
         text_box(s, left, top - Inches(0.1), width, Inches(0.5), q.question, size=24, bold=True)
@@ -243,15 +242,6 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
             text_box(s, left, y + h + Inches(0.15), width, Inches(0.5),
                      "input = " + json.dumps(q.input), size=CODE_PT, mono=True, name="input",
                      color=THEME["muted"])
-        if kind == "quiz_a":
-            value = opa_eval(q.query, q.files, q.input)
-            if q.expect is not None and value != q.expect:
-                raise RenderError(f"slide {slide_def.title!r}: OPA answered {_answer_text(value)}, "
-                                  f"content expects {_answer_text(q.expect)}")
-            color = THEME["true"] if value is True else THEME["false"] if value in (False, "undefined") else THEME["accent"]
-            text_box(s, left, prs.slide_height - Inches(1.1), width, Inches(0.8),
-                     f"OPA says:  {_answer_text(value)}", size=32, bold=True, color=color, name="answer",
-                     align=PP_ALIGN.RIGHT)
     else:
         raise RenderError(f"slide {slide_def.title!r}: unknown layout {kind!r}")
 
@@ -262,8 +252,18 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
     return s
 
 
+def _quiz_answer(slide_def: Slide) -> str:
+    q = slide_def.quiz
+    value = opa_eval(q.query, q.files, q.input)
+    if q.expect is not None and value != q.expect:
+        raise RenderError(f"slide {slide_def.title!r}: OPA answered {_answer_text(value)}, "
+                          f"content expects {_answer_text(q.expect)}")
+    return f"Ask the room first. Answer: OPA says {_answer_text(value)}"
+
+
 def _notes(s, slide_def: Slide):
-    parts = [slide_def.notes] if slide_def.notes else []
+    parts = [_quiz_answer(slide_def)] if slide_def.quiz else []
+    parts += [slide_def.notes] if slide_def.notes else []
     if slide_def.demo is not None:
         d = load_demo(slide_def.demo)
         parts.append(f"Demo {d.number}: {d.title}")
@@ -343,14 +343,96 @@ def _idp_opa(s):
     _header(s, 8.1, 1.5, 5.1, "Authorization: what you may do")
 
 
-def _agent_deputy(s):
-    _node(s, 1.6, 1.6, "user", "User", "dave")
-    _node(s, 5.6, 1.6, "agent", "AI agent", "support-copilot")
-    _node(s, 11.2, 1.6, "globe", "Tool / API", "crm.get_customer")
-    _node(s, 8.4, 3.9, "opa", "OPA", "allowed = agent ∩ user", size=0.8, w=3.6)
-    _arrow(s, 2.1, 2.05, 5.1, 2.05, "asks")
-    _arrow(s, 6.1, 2.05, 10.7, 2.05, "calls on dave's behalf")
-    _arrow(s, 6.4, 2.6, 7.9, 4.1, "may I?", label_dy=-0.3, label_dx=1.2)
+def _agent_delegation(s):
+    _node(s, 1.4, 1.6, "user", "Dave", "the user")
+    _node(s, 4.6, 1.6, "agent", "AI agent", "support-copilot")
+    _node(s, 8.0, 1.6, "gateway", "Gateway (PEP)", "or MCP server")
+    _node(s, 11.6, 1.6, "globe", "Tool / API", "crm.get_customer")
+    _arrow(s, 1.9, 2.05, 4.1, 2.05, "asks")
+    _arrow(s, 5.1, 2.05, 7.5, 2.05, "tool call + token")
+    _arrow(s, 8.5, 2.05, 11.1, 2.05, "if allowed")
+    _node(s, 8.0, 4.1, "opa", "OPA (PDP)", "allowed = agent ∩ user", size=0.7, w=3.6)
+    _arrow(s, 7.75, 3.5, 7.75, 4.05, "check", label_dy=-0.2, label_dx=-1.3)
+    _arrow(s, 8.25, 4.05, 8.25, 3.5, "decision", label_dy=-0.2, label_dx=1.3)
+
+
+def _three_pains(s):
+    pains = (
+        ("server", "Copied in every app", "each app reads groups\nand roles its own way"),
+        ("logs", "Nobody can audit it", "'who can approve payments?'\nmeans reading code"),
+        ("warning", "Change needs a release", "a rule change means\nredeploying every app"),
+    )
+    for i, (icon, title, sub) in enumerate(pains):
+        _node(s, 2.4 + i * 4.27, 2.0, icon, title, sub, size=1.1, w=3.9)
+
+
+def _xacml_roles(s):
+    rows = (
+        ("server", "PEP", "enforcement point", "App or gateway: asks, then obeys"),
+        ("opa", "PDP", "decision point", "OPA: evaluates the Rego policy"),
+        ("policy", "PAP", "administration point", "Git, pull requests and CI"),
+        ("id-card", "PIP", "information point", "JWT claims and data bundles"),
+    )
+    _header(s, 1.7, 1.35, 4.6, "XACML role")
+    _header(s, 7.9, 1.35, 5.0, "In the OPA world")
+    for i, (icon, abbr, name, ours) in enumerate(rows):
+        y = 1.95 + i * 0.98
+        _icon(s, icon, 0.9, y, 0.65)
+        text_box(s, Inches(1.8), Inches(y + 0.08), Inches(1.2), Inches(0.5), abbr, size=24, bold=True,
+                 color=THEME["accent"])
+        text_box(s, Inches(3.0), Inches(y + 0.12), Inches(3.6), Inches(0.5), name, size=20,
+                 color=THEME["muted"])
+        _arrow(s, 6.6, y + 0.33, 7.6, y + 0.33)
+        text_box(s, Inches(7.9), Inches(y + 0.1), Inches(5.2), Inches(0.5), ours, size=22, bold=True)
+
+
+def _deployments(s):
+    cols = ((2.4, "Sidecar", "Local HTTP", "the app calls OPA\non the same host"),
+            (6.67, "Central service", "Network HTTP", "several apps share\none OPA service"),
+            (10.9, "Go library", "In process", "the app evaluates\npolicy itself (Go SDK)"))
+    for cx, title, how, sub in cols:
+        _header(s, cx - 1.9, 1.5, 3.8, title)
+        text_box(s, Inches(cx - 1.9), Inches(3.75), Inches(3.8), Inches(0.5), how, size=22, bold=True,
+                 color=THEME["accent"], align=PP_ALIGN.CENTER)
+        text_box(s, Inches(cx - 1.9), Inches(4.3), Inches(3.8), Inches(0.8), sub, size=18,
+                 color=THEME["muted"], align=PP_ALIGN.CENTER)
+    _icon(s, "server", 1.2, 2.45, 0.8)
+    _arrow(s, 2.1, 2.85, 2.8, 2.85)
+    _icon(s, "opa", 2.9, 2.45, 0.8)
+    _icon(s, "laptop", 4.9, 2.2, 0.6)
+    _icon(s, "server", 4.9, 2.95, 0.6)
+    _arrow(s, 5.6, 2.5, 6.25, 2.8)
+    _arrow(s, 5.6, 3.25, 6.25, 2.95)
+    _icon(s, "globe", 6.3, 2.5, 0.7)
+    _arrow(s, 7.1, 2.85, 7.6, 2.85)
+    _icon(s, "opa", 7.7, 2.45, 0.8)
+    _icon(s, "opa", 10.5, 2.45, 0.8)
+
+
+def _bundles_logs(s):
+    _node(s, 1.9, 1.7, "database", "Bundle service", "Git, CI, S3, OCP", w=3.2)
+    _node(s, 6.67, 1.7, "opa", "OPA", "one or many instances")
+    _node(s, 11.4, 1.7, "server", "Application", "(PEP)")
+    _arrow(s, 6.1, 1.95, 2.5, 1.95, "request bundle")
+    _arrow(s, 2.5, 2.45, 6.1, 2.45, "Policy and data", label_dy=0.05)
+    _arrow(s, 10.8, 1.95, 7.25, 1.95, "query")
+    _arrow(s, 7.25, 2.45, 10.8, 2.45, "decision", label_dy=0.05)
+    _arrow(s, 6.67, 3.5, 6.67, 4.3)
+    _icon(s, "logs", 6.32, 4.4, 0.7)
+    text_box(s, Inches(7.2), Inches(4.5), Inches(5.5), Inches(0.5), "Decision logs and status", size=22,
+             bold=True)
+    text_box(s, Inches(7.2), Inches(4.95), Inches(5.5), Inches(0.5), "to the SIEM and monitoring", size=18,
+             color=THEME["muted"])
+
+
+def _use_cases(s):
+    cases = (
+        ("server", "Gatekeeper", "Kubernetes: checks each resource\nbefore the cluster accepts it"),
+        ("gateway", "Envoy", "Service mesh: the proxy asks OPA\non every request"),
+        ("policy", "Conftest", "CI: checks Terraform plans and\nconfig files before deploy"),
+    )
+    for i, (icon, title, sub) in enumerate(cases):
+        _node(s, 2.4 + i * 4.27, 2.0, icon, title, sub, size=1.1, w=4.1)
 
 
 def _idp_decoupled(s):
@@ -366,27 +448,6 @@ def _idp_decoupled(s):
     _node(s, 12.5, 2.3, "opa", "OPA", "decides", size=0.8, w=1.5)
     _arrow(s, 10.25, 2.7, 10.75, 2.7)
     _arrow(s, 11.65, 2.7, 12.05, 2.7)
-
-
-def _gateway_zero_trust(s):
-    _header(s, 0.5, 1.4, 5.8, "Check once at the gateway")
-    _node(s, 1.2, 2.6, "laptop", "Client", size=0.8, w=1.6)
-    _node(s, 3.1, 2.6, "gateway", "Gateway", "checks", size=0.8, w=1.8)
-    _node(s, 4.9, 1.9, "server", "Service A", size=0.7, w=1.8)
-    _node(s, 4.9, 4.0, "server", "Service B", size=0.7, w=1.8)
-    _arrow(s, 1.6, 3.0, 2.7, 3.0)
-    _arrow(s, 3.5, 2.85, 4.55, 2.25)
-    _arrow(s, 3.5, 3.15, 4.55, 4.35)
-    _arrow(s, 5.6, 2.3, 5.6, 4.3, "unchecked", label_dy=-0.2, label_dx=0.9)
-    _header(s, 7.2, 1.4, 5.8, "Check at every service")
-    _node(s, 7.9, 2.6, "laptop", "Client", size=0.8, w=1.6)
-    _node(s, 10.0, 1.9, "server", "Service A", size=0.7, w=1.8)
-    _node(s, 10.0, 4.0, "server", "Service B", size=0.7, w=1.8)
-    _icon(s, "opa", 10.6, 1.9, 0.55)
-    _icon(s, "opa", 10.6, 4.0, 0.55)
-    _arrow(s, 8.3, 2.85, 9.65, 2.25)
-    _arrow(s, 8.3, 3.15, 9.65, 4.35)
-    _arrow(s, 11.4, 2.3, 11.4, 4.3, "asks OPA too", label_dy=-0.2, label_dx=1.1)
 
 
 def _fail_closed(s):
@@ -428,8 +489,9 @@ def _ownership(s):
         _node(s, 1.9 + i * 3.2, 2.2, icon, title, sub, size=1.0, w=3.1)
 
 
-DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_deputy": _agent_deputy,
-            "idp_decoupled": _idp_decoupled, "gateway_zero_trust": _gateway_zero_trust,
+DIAGRAMS = {"pep_pdp": _pep_pdp, "idp_opa": _idp_opa, "agent_delegation": _agent_delegation,
+            "idp_decoupled": _idp_decoupled, "three_pains": _three_pains, "xacml_roles": _xacml_roles,
+            "deployments": _deployments, "bundles_logs": _bundles_logs, "use_cases": _use_cases,
             "fail_closed": _fail_closed, "trust_inputs": _trust_inputs, "ownership": _ownership}
 
 

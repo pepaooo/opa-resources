@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-Layout = Literal["title", "section", "bullets", "code", "two_code", "diagram", "quiz_q", "quiz_a"]
+Layout = Literal["title", "section", "bullets", "code", "two_code", "diagram", "quiz"]
 Tier = Literal["core", "extension"]
 
 
@@ -43,9 +43,6 @@ class Slide:
     old_syntax: bool = False
 
 
-def quiz(q: Quiz, title: str, tier: Tier = "core", notes: str = "") -> tuple[Slide, Slide]:
-    """A question slide followed by its answer slide."""
-    return (
-        Slide("quiz_q", title, tier=tier, quiz=q, notes=notes),
-        Slide("quiz_a", title + ": answer", tier=tier, quiz=q, notes=notes),
-    )
+def quiz(q: Quiz, title: str, tier: Tier = "core", notes: str = "") -> tuple[Slide]:
+    """One question slide; OPA's answer goes in the speaker notes (ask the room first)."""
+    return (Slide("quiz", title, tier=tier, quiz=q, notes=notes),)
