@@ -1,5 +1,9 @@
 .superpowers/
 .DS_Store
 __pycache__/
-talk/slides/out/
+# Built decks: only the English ones are committed (the Spanish one carries the
+# company template, which stays out of git).
+talk/slides/out/*
+!talk/slides/out/opa-talk-60.pptx
+!talk/slides/out/opa-talk-90.pptx
 talk/slides/.venv/
