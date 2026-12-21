@@ -435,10 +435,24 @@ proveedor de identidad."
 **Di:** "Antes de que OPA decida algo, alguien tiene que verificar el token. En el
 lab 4, la app pasa el token tal cual y la acción, y la política misma revisa la
 firma, la expiración, el emisor y la audiencia, y después convierte los grupos
-del token en permisos usando los datos de la organización. La alternativa es
-verificar en el gateway y mandar solo claims verificados; entonces OPA tiene que
-confiar en el gateway. En ambos casos, el input es una afirmación, no un hecho.
-Nunca tomen el usuario de un header ni del body de la solicitud."
+del token en permisos usando los datos de la organización. OPA no tiene que
+creerle a nadie: revisa la prueba por sí mismo.
+
+Muchos equipos lo hacen distinto: el gateway revisa el token y le pasa a OPA solo
+los claims como JSON simple, por ejemplo usuario carol, grupo finance-analyst.
+Es más simple, pero un JSON simple no lleva firma, así que OPA no puede detectar
+claims falsos. Depende de que el gateway de verdad haga la revisión, y de que
+nada le dé la vuelta al gateway. Piensen en un portero que revisa tu
+identificación y te pone una pulsera: dentro del bar solo miran pulseras.
+
+En ambos casos, el input es una afirmación, no un hecho. Nunca tomen el usuario
+de un header ni del body de la solicitud."
+
+**Tip:** si alguien pregunta cuál es mejor: revisar en el gateway es común y está
+bien, porque el token se revisa una sola vez en el borde, siempre que nada pueda
+llegar a la app ni a OPA sin pasar por el gateway, por ejemplo con mTLS.
+Revisarlo también en OPA es defensa en profundidad: reenvía el token original, y
+si algo pasa por fuera del gateway, los claims falsos igual se rechazan.
 
 **Tip:** una buena pregunta para la sala: "¿Qué tan rápido llegan las bajas y los
 cambios de grupo al token, y a los datos que tiene OPA?"

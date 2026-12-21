@@ -411,9 +411,24 @@ provider."
 **Say:** "Before OPA decides anything, someone has to verify the token. In lab 4,
 the app passes the raw token and the action, and the policy itself checks the
 signature, expiry, issuer and audience, then turns the token's groups into
-permissions using the org data. The alternative is to verify in the gateway and
-send only verified claims; then OPA has to trust the gateway. Either way, input
-is a claim, not a fact. Never take the user from a header or the request body."
+permissions using the org data. OPA doesn't have to believe anyone: it checks
+the proof itself.
+
+Many teams do it differently: the gateway checks the token, then passes OPA only
+the claims as plain JSON, like user carol, groups finance-analyst. That's
+simpler, but plain JSON has no signature, so OPA can't spot fake claims. It
+relies on the gateway really doing the check, and on nothing getting around the
+gateway. Think of a bouncer who checks your ID and gives you a wristband: the
+bar inside only looks at wristbands.
+
+Either way, input is a claim, not a fact. Never take the user from a header or
+the request body."
+
+**Tip:** if someone asks which is better: checking in the gateway is common and
+fine, because the token is checked once at the edge, as long as nothing can
+reach the app or OPA without going through the gateway, for example with mTLS.
+Checking in OPA as well is defense in depth: forward the original token, and
+forged claims are still refused if something gets past the gateway.
 
 **Tip:** a good question to ask the room: "How fast do leavers and group changes
 reach the token, and the data OPA holds?"
