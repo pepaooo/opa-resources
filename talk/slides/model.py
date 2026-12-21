@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-Layout = Literal["title", "section", "bullets", "code", "two_code", "diagram", "quiz"]
+Layout = Literal["title", "section", "bullets", "code", "two_code", "diagram", "quiz", "table"]
 Tier = Literal["core", "extension"]
 
 

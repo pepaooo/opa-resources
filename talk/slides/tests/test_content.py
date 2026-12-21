@@ -139,3 +139,19 @@ class NineChangesTest(unittest.TestCase):
         text = "\n".join(self.slide("Tools for writing and distributing policy").bullets)
         for tool in ("Rego Playground", "Regal", "Conftest", "OPA Control Plane"):
             self.assertIn(tool, text)
+
+
+class CheatSheetTableTest(unittest.TestCase):
+    def test_cheat_sheet_is_a_table_of_what_was_taught(self):
+        sheet = next(s for s in SLIDES if s.title == "Cheat sheet")
+        self.assertEqual(sheet.layout, "table")
+        code = "\n".join(b.split(" | ")[0] for b in sheet.bullets[1:])
+        for taught in ("package", "default allow := false", "allow if", "input.", "data.", "some ", "undefined"):
+            self.assertIn(taught, "\n".join(sheet.bullets), taught)
+        self.assertNotIn("contains", code)
+
+
+class XacmlExplainedTest(unittest.TestCase):
+    def test_xacml_is_explained_where_it_appears(self):
+        s = next(s for s in SLIDES if s.title == "Enforce here, decide there")
+        self.assertIn("XACML, the older XML standard", "\n".join(s.bullets))

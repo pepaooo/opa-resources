@@ -50,7 +50,7 @@ SLIDES: tuple[Slide, ...] = (
     S("diagram", "Where our tools sit", diagram="idp_opa",
       bullets=("The identity provider proves who you are. OPA decides what you may do.",)),
     S("diagram", "Enforce here, decide there", diagram="xacml_roles",
-      bullets=("The same roles as XACML, with JSON and Rego instead of XML.",),
+      bullets=("These four role names come from XACML, the older XML standard for access policies. OPA fills the same roles.",),
       notes="These four words come back on every diagram from here on. IAM takeaway: authorization "
             "logic is IAM's business too.\n"
             "If someone asks 'why not just check at the API gateway?': a gateway check is fast, but "
@@ -168,22 +168,28 @@ SLIDES: tuple[Slide, ...] = (
           "Quiz 2: ABAC",
           notes="Undefined, not false: neither rule matches and there is no default. "
                 "allow still ends up false, because allow has a default."),
-    S("bullets", "Cheat sheet", bullets=(
-        "package x.y: the policy's name; default r := v: the fallback answer",
-        "r if { a; b }: r is true when a AND b are true",
-        "Two rules named r: r is true when either matches (OR)",
-        "input: the request · data: what OPA knows",
-        "some x in coll: search a collection",
-        "No match and no default: undefined",
-    )),
+    S("table", "Cheat sheet", bullets=(
+        "You see | It means",
+        "package payments | the policy's name, also its URL path",
+        "default allow := false | the answer when no rule matches",
+        "allow if { a; b } | allow is true when a AND b are both true",
+        "allow if {a}  allow if {b} | two rules: allow is true when either matches (OR)",
+        "input.user | part of the request being asked about",
+        "data.managers | what OPA already knows: roles, org chart",
+        "some x in list | try every x in the list",
+        "no match, no default | undefined: the app must treat it as deny",
+    ), notes="Leave this up during the demos if people want a reference."),
 
     # ---------------------------------------------------------------- 0:35
     S("section", "IAM demos", bullets=("From token to decision",)),
     S("diagram", "Trust begins before the OPA call", diagram="trust_inputs",
       bullets=("Verify signature, expiry, issuer and audience first: in the gateway, or in the policy.",
                "Take the user from the verified token, never from a header or the request body."),
-      notes="OPA only knows what it is given: input is a claim, not a fact. Lab 04, next, verifies the "
-            "token inside the policy. Also ask: how fast do leavers and group changes reach OPA?"),
+      notes="This is exactly lab 04 (next slide, demo 2): the app forwards the raw token and the action; "
+            "the policy verifies signature, expiry, issuer and audience (tokens.verify), then maps the "
+            "token's groups to permissions with data.org. The alternative is to verify in the gateway and "
+            "send claims; then OPA must trust the gateway. Either way: input is a claim, not a fact. "
+            "Also ask: how fast do leavers and group changes reach OPA?"),
     S("code", "Decide from a signed token",
       bullets=("Verify signature, expiry, issuer, audience; then check the groups",),
       code=(Code("labs/04-jwt-claims/policy.rego#jwt-allow"),), demo=2),
@@ -199,9 +205,10 @@ SLIDES: tuple[Slide, ...] = (
     S("diagram", "AI agents act on behalf of people", diagram="agent_delegation",
       bullets=("Risk: the confused deputy, an agent doing for you what you may not do yourself.",
                "The common pattern: tool calls pass a gateway that asks OPA about user and agent."),
-      notes="The agent never calls the tool directly. Its tool call carries the user's token (or a "
-            "delegated one) and the agent's identity. The gateway, often an MCP server or API gateway, "
-            "asks OPA, and OPA allows only what both the agent and the user may do. Next slide: that rule."),
+      notes="Matches lab 07 and demo 5. The agent never calls the tool directly. Its tool call carries "
+            "the user's token (or a delegated one) and the agent's identity (X-Agent-Id in our demo app). The gateway, often an MCP server or API gateway, "
+            "asks OPA, and OPA allows only what both the agent and the user may do. High-risk tools such "
+            "as payments.create_transfer also need approval by a different person. Next slide: that rule."),
     S("code", "Effective rights = agent ∩ user",
       bullets=("Simplified from lab 07: the agent never adds rights",),
       code=(Code(SN + "agent.rego#agent-effective"),), demo=5),

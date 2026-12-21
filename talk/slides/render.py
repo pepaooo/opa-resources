@@ -34,6 +34,7 @@ LAYOUTS = {
     "two_code": "Title Only",
     "diagram": "Title Only",
     "quiz": "Title Only",
+    "table": "Title Only",
 }
 
 THEME = {
@@ -68,6 +69,10 @@ def _code_for(slide: Slide) -> list[str]:
 def _validate(slide: Slide) -> None:
     if len(slide.title) > MAX_TITLE_CHARS:
         raise RenderError(f"slide {slide.title!r}: title longer than {MAX_TITLE_CHARS} chars")
+    if slide.layout == "table":
+        for row in slide.bullets:
+            if row.count(" | ") != 1:
+                raise RenderError(f"slide {slide.title!r}: table row needs one ' | ': {row!r}")
     if slide.layout == "diagram" and slide.diagram not in DIAGRAMS:
         raise RenderError(f"slide {slide.title!r}: unknown diagram {slide.diagram!r}")
     for code in _code_for(slide):
@@ -231,6 +236,8 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
         if slide_def.bullets:
             text_box(s, left, prs.slide_height - Inches(1.3), width, Inches(0.8),
                      "\n".join(slide_def.bullets), size=22, color=THEME["muted"])
+    elif kind == "table":
+        _table(s, slide_def.bullets)
     elif kind == "quiz":
         q = slide_def.quiz
         code = load_code(q.code.ref)
@@ -250,6 +257,29 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False):
                  color=THEME["muted"], align=PP_ALIGN.RIGHT, name="extra")
     _notes(s, slide_def)
     return s
+
+
+def _table(s, rows):
+    """First row: column headers. Other rows: 'code | meaning'."""
+    step = min(0.72, 4.9 / max(len(rows) - 1, 1))
+    for i, row in enumerate(rows):
+        code, meaning = row.split(" | ")
+        y = Inches(1.45 + (0 if i == 0 else 0.15 + i * step))
+        if i == 0:
+            text_box(s, Inches(0.8), y, Inches(5.6), Inches(0.5), code, size=20, bold=True, color=THEME["muted"])
+            text_box(s, Inches(6.7), y, Inches(6.0), Inches(0.5), meaning, size=20, bold=True,
+                     color=THEME["muted"])
+            continue
+        if i % 2:
+            band = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.6), y - Inches(0.08), Inches(12.1),
+                                      Inches(step))
+            band.fill.solid()
+            band.fill.fore_color.rgb = THEME["code_bg"]
+            band.line.fill.background()
+            band.shadow.inherit = False
+        text_box(s, Inches(0.8), y, Inches(5.8), Inches(0.5), code, size=20, mono=True,
+                 color=THEME["keyword"], name="table-code")
+        text_box(s, Inches(6.7), y, Inches(6.0), Inches(0.5), meaning, size=21, name="table-meaning")
 
 
 def _quiz_answer(slide_def: Slide) -> str:
@@ -349,9 +379,9 @@ def _agent_delegation(s):
     _node(s, 8.0, 1.6, "gateway", "Gateway (PEP)", "or MCP server")
     _node(s, 11.6, 1.6, "globe", "Tool / API", "crm.get_customer")
     _arrow(s, 1.9, 2.05, 4.1, 2.05, "asks")
-    _arrow(s, 5.1, 2.05, 7.5, 2.05, "tool call + token")
+    _arrow(s, 5.1, 2.05, 7.5, 2.05, "tool call + token\n+ agent ID", label_dy=-0.75)
     _arrow(s, 8.5, 2.05, 11.1, 2.05, "if allowed")
-    _node(s, 8.0, 4.1, "opa", "OPA (PDP)", "allowed = agent ∩ user", size=0.7, w=3.6)
+    _node(s, 8.0, 4.1, "opa", "OPA (PDP)", "allowed = agent ∩ user,\nplus approval for high-risk tools", size=0.7, w=4.2)
     _arrow(s, 7.75, 3.5, 7.75, 4.05, "check", label_dy=-0.2, label_dx=-1.3)
     _arrow(s, 8.25, 4.05, 8.25, 3.5, "decision", label_dy=-0.2, label_dx=1.3)
 
@@ -373,7 +403,7 @@ def _xacml_roles(s):
         ("policy", "PAP", "administration point", "Git, pull requests and CI"),
         ("id-card", "PIP", "information point", "JWT claims and data bundles"),
     )
-    _header(s, 1.7, 1.35, 4.6, "XACML role")
+    _header(s, 1.7, 1.35, 4.6, "Role")
     _header(s, 7.9, 1.35, 5.0, "In the OPA world")
     for i, (icon, abbr, name, ours) in enumerate(rows):
         y = 1.95 + i * 0.98
@@ -467,15 +497,16 @@ def _fail_closed(s):
 
 
 def _trust_inputs(s):
-    _node(s, 1.7, 1.5, "id-card", "Identity provider", "Okta / OpenText", size=0.8)
-    _node(s, 1.7, 3.9, "database", "Resource directory", "owner, classification", size=0.8)
-    _node(s, 5.7, 2.7, "server", "Gateway (PEP)", "verifies, then builds input", w=3.0)
-    _node(s, 9.0, 2.7, "json", "OPA input", "verified facts only", w=2.6)
-    _node(s, 12.0, 2.7, "opa", "OPA", "decides", w=2.0)
-    _arrow(s, 2.2, 1.9, 5.2, 3.0, "verified token", label_dy=-0.75, label_dx=0.6)
-    _arrow(s, 2.2, 4.3, 5.2, 3.4, "resource facts", label_dy=0.15)
-    _arrow(s, 6.2, 3.15, 8.5, 3.15)
-    _arrow(s, 9.5, 3.15, 11.5, 3.15)
+    _node(s, 1.6, 1.7, "id-card", "Identity provider", "Okta / OpenText", w=3.0)
+    _node(s, 5.3, 1.7, "server", "App (PEP)", "passes the raw token,\ntrusts nothing else", w=3.0)
+    _node(s, 9.4, 1.7, "opa", "OPA (PDP)", "1. checks the token\n2. groups → permissions", w=3.4)
+    _node(s, 12.3, 1.85, "database", "data.org", "roles → permissions", size=0.7, w=2.0)
+    _arrow(s, 2.1, 2.15, 4.8, 2.15, "signed token")
+    _arrow(s, 5.8, 2.15, 8.9, 2.15, "token + action")
+    _arrow(s, 11.9, 2.2, 9.9, 2.2)
+    text_box(s, Inches(4.0), Inches(4.3), Inches(8.6), Inches(0.5),
+             "Lab 04 · or check it in the gateway and send only verified claims", size=18,
+             color=THEME["muted"], align=PP_ALIGN.CENTER)
 
 
 def _ownership(s):

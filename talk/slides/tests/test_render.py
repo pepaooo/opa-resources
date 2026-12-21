@@ -108,15 +108,15 @@ class DiagramTest(unittest.TestCase):
     EXPECTED = {
         "pep_pdp": ["PEP", "PDP", "Rego"],
         "idp_opa": ["Okta", "NetIQ", "OPA"],
-        "agent_delegation": ["AI agent", "Gateway (PEP)", "agent ∩ user", "if allowed"],
+        "agent_delegation": ["AI agent", "Gateway (PEP)", "agent ∩ user", "if allowed", "agent ID", "approval"],
         "three_pains": ["Copied in every app", "Nobody can audit it", "Change needs a release"],
-        "xacml_roles": ["PEP", "PDP", "PAP", "PIP", "Git", "JWT"],
+        "xacml_roles": ["Role", "PEP", "PDP", "PAP", "PIP", "Git", "JWT"],
         "deployments": ["Sidecar", "Central service", "Go library", "In process"],
         "bundles_logs": ["Bundle service", "OPA", "Decision logs", "Policy and data"],
         "use_cases": ["Gatekeeper", "Envoy", "Conftest", "Terraform"],
         "idp_decoupled": ["Okta", "token", "OPA"],
         "fail_closed": ['{"result": true}', '{"result": false}', "503", "403"],
-        "trust_inputs": ["Identity provider", "verified", "OPA"],
+        "trust_inputs": ["Identity provider", "token + action", "checks the token", "data.org", "or check it in the gateway"],
         "ownership": ["Policy owner", "Operations", "fresh"],
     }
 
@@ -223,3 +223,22 @@ class QuizExpectTest(unittest.TestCase):
             with self.assertRaises(RenderError) as ctx:
                 render(list(quiz(q, "Quiz X")), Path(d) / "q.pptx")
         self.assertIn("Quiz X", str(ctx.exception))
+
+
+class TableTest(unittest.TestCase):
+    def test_table_splits_rows_into_code_and_meaning(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "t.pptx"
+            render([Slide("table", "Cheat sheet", bullets=("You write | It means",
+                                                            "default allow := false | the answer if no rule matches"))], out)
+            s = list(Presentation(out).slides)[0]
+        code = [x.text_frame.text for x in s.shapes if x.name == "table-code"]
+        meaning = [x.text_frame.text for x in s.shapes if x.name == "table-meaning"]
+        self.assertEqual(code, ["default allow := false"])
+        self.assertEqual(meaning, ["the answer if no rule matches"])
+        self.assertIn("You write", all_text(s))
+
+    def test_table_row_without_separator_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(RenderError):
+                render([Slide("table", "T", bullets=("a | b", "no separator"))], Path(d) / "t.pptx")
