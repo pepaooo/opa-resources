@@ -433,6 +433,27 @@ forged claims are still refused if something gets past the gateway.
 **Tip:** a good question to ask the room: "How fast do leavers and group changes
 reach the token, and the data OPA holds?"
 
+If it comes back to you, the answer has two halves:
+
+- **The token changes only as fast as it expires.** Its claims are frozen when
+  it's issued, so a leaver's token keeps the old groups until it expires: often
+  an hour by default, configurable in Okta and NetIQ. Best practice: short-lived
+  access tokens (about 5–15 minutes), revoke the refresh token and session on
+  deprovisioning, and for the most sensitive apps push revocation right away with
+  OpenID Shared Signals / CAEP or Okta Universal Logout.
+- **OPA's data changes only as fast as the pipeline.** IGA/IdP export → bundle
+  server → OPA's poll (for example every 30–120 seconds). Best practice: export
+  on change events, not overnight; keep the poll short or push updates (OPA's
+  data API, OPAL); and alert when the bundle is stale (OPA's status API shows the
+  last activation).
+- **The design rule:** facts that must take effect fast go in `data`, checked on
+  every request, so they override a still-valid token. For example
+  `deny if input.user in data.org.disabled_users` blocks a leaver within a minute
+  or two, even if their token is valid for another 40.
+
+One-liner: "The token is a snapshot. Keep it short, put what must change fast in
+OPA's data, and update that data on events, not overnight."
+
 ### 34 · Decide from a signed token
 
 **Show:** the lab 04 rule: `tokens.verify`, then the groups check.

@@ -457,6 +457,28 @@ si algo pasa por fuera del gateway, los claims falsos igual se rechazan.
 **Tip:** una buena pregunta para la sala: "¿Qué tan rápido llegan las bajas y los
 cambios de grupo al token, y a los datos que tiene OPA?"
 
+Si te la devuelven, la respuesta tiene dos mitades:
+
+- **El token cambia solo tan rápido como expira.** Sus claims quedan fijos al
+  emitirse, así que el token de alguien que se fue sigue con los grupos viejos
+  hasta que expira: a menudo una hora por defecto, configurable en Okta y NetIQ.
+  Buena práctica: access tokens de vida corta (unos 5–15 minutos), revocar el
+  refresh token y la sesión al dar de baja, y en las apps más sensibles empujar
+  la revocación de inmediato con OpenID Shared Signals / CAEP u Okta Universal
+  Logout.
+- **Los datos de OPA cambian solo tan rápido como el pipeline.** Exportación del
+  IGA/IdP → servidor de bundles → sondeo de OPA (por ejemplo cada 30–120
+  segundos). Buena práctica: exportar con eventos de cambio, no de noche; sondear
+  seguido o empujar los cambios (la API de datos de OPA, OPAL); y alertar cuando
+  el bundle esté viejo (la API de status de OPA muestra la última activación).
+- **La regla de diseño:** lo que debe aplicarse rápido va en `data`, que se revisa
+  en cada solicitud, así que manda sobre un token todavía válido. Por ejemplo
+  `deny if input.user in data.org.disabled_users` bloquea a quien se fue en un
+  minuto o dos, aunque su token siga válido otros 40.
+
+En una frase: "El token es una foto. Mantenlo corto, pon en los datos de OPA lo
+que debe cambiar rápido, y actualiza esos datos con eventos, no de noche."
+
 ### 34 · Decidir a partir de un token firmado
 
 **Pantalla:** la regla del lab 04: `tokens.verify` y después la revisión de grupos.
