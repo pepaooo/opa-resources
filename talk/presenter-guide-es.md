@@ -338,11 +338,16 @@ segundo plano."
 
 ### 24 · some … in: buscar en una colección
 
-**Pantalla:** la regla de jefes con `some employee`.
+**Pantalla:** `is_manager`, que recorre `data.managers` con `some employee, managers in`.
 
-**Di:** "`some employee` declara una variable, y OPA prueba cada valor que hace
-true las líneas. Léanlo así: ¿hay algún empleado cuya lista de jefes contenga a
-quien pregunta? Si lo hay, se permite."
+**Di:** "`some ... in` recorre una colección. Aquí pasa por el mapa de jefes y
+nos da, uno a uno, cada empleado y su lista de jefes. Léanlo así: ¿hay algún
+empleado cuya lista de jefes contenga a quien pregunta? Si lo hay, `is_manager`
+es true."
+
+**Tip:** con una sola variable, `some x in data.managers` da los valores (las
+listas de jefes), no los nombres. Para tener los nombres, pide los dos: `some
+employee, managers in`.
 
 ### 25 · Ejemplo: leer tu propio salario
 
@@ -355,8 +360,10 @@ sintaxis actual. Regla uno: los empleados pueden leer su propio salario."
 
 **Pantalla:** regla 2, los jefes leen el salario de su equipo; el mapa `data.managers`.
 
-**Di:** "Regla dos: y el salario de cualquiera que dirijan. Los datos dicen que
-los jefes de bob son alice y fred, y que el jefe de alice es fred."
+**Di:** "Regla dos: y el salario de cualquiera que dirijan. Léanla de arriba
+abajo: la ruta empieza por salary, `:=` toma el nombre del empleado de la ruta,
+y quien pregunta tiene que estar en la lista de jefes de ese empleado. Los datos
+dicen que los jefes de bob son alice y fred, y que el jefe de alice es fred."
 
 ### 27 · Ejemplo: te toca a ti
 

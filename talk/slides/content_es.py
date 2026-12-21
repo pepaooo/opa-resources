@@ -178,8 +178,9 @@ SLIDES: tuple[Slide, ...] = (
     )),
     S("code", "some … in: buscar en una colección",
       bullets=("¿Hay algún empleado cuya lista de jefes contenga a quien pregunta?",),
-      code=(Code(SN + "salary.rego#salary-managers"),),
-      notes="some employee declara una variable; OPA prueba cada valor que hace true las líneas."),
+      code=(Code(SN + "salary.rego#salary-is-manager"),),
+      notes="some employee, managers in data.managers recorre el mapa: clave y valor en cada paso. "
+            "Con una sola variable, some x in obj da los valores (las listas de jefes), no los nombres."),
     S("code", "Ejemplo: leer tu propio salario",
       bullets=("\"Los empleados pueden leer su propio salario…\"",),
       code=(Code(SN + "salary.rego#salary-own"),),

@@ -315,11 +315,16 @@ loaded through bundles and refreshed in the background."
 
 ### 24 · some … in: search a collection
 
-**Show:** the managers rule with `some employee`.
+**Show:** `is_manager`, which walks `data.managers` with `some employee, managers in`.
 
-**Say:** "`some employee` declares a variable, and OPA tries every value that makes
-the lines true. Read it as: is there some employee whose manager list contains
-the person asking? If there is, allow."
+**Say:** "`some ... in` walks a collection. Here it goes through the managers
+map, giving us each employee and their manager list in turn. Read it as: is
+there some employee whose manager list contains the person asking? If there is,
+`is_manager` is true."
+
+**Tip:** with one variable, `some x in data.managers` gives the values (the
+manager lists), not the names. To get the names, ask for both: `some employee,
+managers in`.
 
 ### 25 · Worked example: read your own salary
 
@@ -332,7 +337,9 @@ the current syntax. Rule one: employees can read their own salary."
 
 **Show:** rule 2, managers read their reports' salaries; the `data.managers` map.
 
-**Say:** "Rule two: and the salary of anyone they manage. The data says bob's
+**Say:** "Rule two: and the salary of anyone they manage. Read it top to bottom:
+the path starts with salary, `:=` takes the employee's name from the path, and
+the caller must be in that employee's manager list. The data says bob's
 managers are alice and fred, and alice's manager is fred."
 
 ### 27 · Worked example: your turn

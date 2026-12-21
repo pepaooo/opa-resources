@@ -18,10 +18,19 @@ allow if {
 # ...and the salary of anyone they manage.
 allow if {
 	input.method == "GET"
-	some employee
-	input.path == ["salary", employee]
+	input.path[0] == "salary"
+	employee := input.path[1]
 	input.user in data.managers[employee]
 }
 
 # endregion
+# endregion
+
+# region: salary-is-manager
+# Does the caller manage anyone?
+is_manager if {
+	some employee, managers in data.managers
+	input.user in managers
+}
+
 # endregion

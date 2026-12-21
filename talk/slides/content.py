@@ -146,8 +146,9 @@ SLIDES: tuple[Slide, ...] = (
     )),
     S("code", "some … in: search a collection",
       bullets=("Is there an employee whose manager list contains the caller?",),
-      code=(Code(SN + "salary.rego#salary-managers"),),
-      notes="some employee declares a variable; OPA tries every value that makes the lines true."),
+      code=(Code(SN + "salary.rego#salary-is-manager"),),
+      notes="some employee, managers in data.managers walks the map: key and value on each step. "
+            "With one variable, some x in obj gives the values (the manager lists), not the names."),
     S("code", "Worked example: read your own salary",
       bullets=("\"Employees can read their own salary…\"",),
       code=(Code(SN + "salary.rego#salary-own"),),

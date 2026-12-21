@@ -179,3 +179,19 @@ class OrderTest(unittest.TestCase):
         titles = [s.title for s in SLIDES]
         i = titles.index("Same engine, other places")
         self.assertEqual(titles[i + 1], "Tools for writing and distributing policy")
+
+
+class SalaryRuleTest(unittest.TestCase):
+    def _code(self, title):
+        from talk.slides.content import SLIDES
+        s = next(s for s in SLIDES if s.title == title)
+        return load_code(s.code[0].ref)
+
+    def test_worked_example_assigns_the_name_from_the_path(self):
+        code = self._code("Worked example: …and their reports")
+        self.assertIn("employee := input.path[1]", code)
+        self.assertNotIn("some employee", code)
+
+    def test_some_in_slide_really_uses_some_in(self):
+        code = self._code("some … in: search a collection")
+        self.assertIn("some employee, managers in data.managers", code)
