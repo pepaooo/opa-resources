@@ -615,6 +615,48 @@ documento recuperado contra el usuario, eso es el lab 8, y con la evaluación
 parcial puede convertir la política en un filtro de búsqueda que se manda a la
 base de datos vectorial."
 
+**Si alguien pregunta qué es RAG:** retrieval-augmented generation (generación
+aumentada por recuperación), la forma en que la mayoría de los asistentes de una
+empresa responden sobre documentos internos. Con la pregunta se busca en un
+almacén de documentos (normalmente una base de datos vectorial), los fragmentos
+que mejor coinciden van al prompt, y el modelo responde a partir de ellos. El
+modelo no sabe nada de la empresa salvo lo que le entrega la recuperación.
+
+**Por qué es un problema de autorización:** la búsqueda encuentra los documentos
+más relevantes, no los que el usuario puede leer. Si carol, de finanzas, pregunta
+algo y lo que mejor coincide es un documento restringido de seguridad, el modelo
+se lo resume, y nadie ve nunca un "acceso denegado".
+
+**Dónde entra OPA (lab 08, `labs/08-rag-filtering/policy.rego`):** entre la
+búsqueda y el prompt.
+
+```
+pregunta → búsqueda vectorial → documentos candidatos → OPA: ¿cuáles puede ver carol? → solo esos van al prompt
+```
+
+La app manda el token de carol y los documentos candidatos con sus etiquetas
+(departamento, clasificación, grupos permitidos). Un documento se permite cuando
+su nivel de acceso cubre la clasificación (public 0, internal 1, confidential 2,
+restricted 3) y además es público, de su departamento, o compartido con uno de
+sus roles. Con el ejemplo del lab, carol (finanzas, nivel 2) obtiene
+`["d1", "d3"]`: d1 es público, d3 es confidencial de finanzas, y d4 (restringido,
+de seguridad) se descarta, así que nunca llega al modelo.
+
+**Evaluación parcial (el tercer punto):** filtrar después de la búsqueda tiene un
+hueco: si los 10 primeros resultados están todos prohibidos, carol no obtiene
+respuesta aunque más abajo haya documentos permitidos. La versión mejor filtra
+dentro de la búsqueda: se le pregunta a OPA "¿qué haría que un documento esté
+permitido para carol?" con el documento como desconocido, y devuelve condiciones
+como `classification = "public"`, o `classification = "confidential"` y
+`department = "finance"`. La app las convierte en el filtro de metadatos de la
+base de datos vectorial. Las reglas siguen en un solo lugar, la política, pero
+las aplica el motor de búsqueda. La salida completa está en
+`labs/08-rag-filtering/partial-expected.txt`.
+
+En una frase: "El modelo solo puede revelar lo que la recuperación le da. Pon a
+OPA entre la búsqueda y el prompt, o mejor, convierte la política en el filtro de
+búsqueda."
+
 **¿Vas adelantado?** Corre aquí la demo 6 (ver la sección de labs, lab 08).
 
 ### 40 · En vivo: la app no tiene código de autorización

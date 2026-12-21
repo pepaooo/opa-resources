@@ -587,6 +587,45 @@ permissions. OPA can check each retrieved document against the user, that's lab
 8, and with partial evaluation it can turn the policy into a search filter you
 push into the vector database."
 
+**If someone asks what RAG is:** retrieval-augmented generation, the way most
+company assistants answer questions about internal documents. The question is
+used to search a document store (usually a vector database), the best-matching
+chunks go into the prompt, and the model answers from them. The model knows
+nothing about the company except what retrieval hands it.
+
+**Why it's an authorization problem:** the search finds the most relevant
+documents, not the ones the user may read. If carol in finance asks something and
+the best match is a restricted security document, the model summarizes it for
+her, and nobody ever sees "access denied".
+
+**Where OPA fits (lab 08, `labs/08-rag-filtering/policy.rego`):** between the
+search and the prompt.
+
+```
+question → vector search → candidate docs → OPA: which may carol see? → only those go into the prompt
+```
+
+The app sends carol's token and the candidate documents with their labels
+(department, classification, allowed groups). A document is allowed when her
+clearance covers its classification (public 0, internal 1, confidential 2,
+restricted 3) and it is public, from her department, or shared with one of her
+roles. With the lab's example, carol (finance, clearance 2) gets `["d1", "d3"]`:
+d1 is public, d3 is finance-confidential, and d4 (restricted, security) is
+dropped, so it never reaches the model.
+
+**Partial evaluation (the third bullet):** filtering after the search has a gap:
+if the top 10 results are all forbidden, carol gets no answer even though allowed
+documents exist further down. The better version filters inside the search: ask
+OPA "what would make a document allowed for carol?" with the document unknown,
+and it returns conditions like `classification = "public"`, or
+`classification = "confidential"` and `department = "finance"`. The app turns
+those into the vector database's metadata filter. The rules still live in one
+place, the policy, but the search engine enforces them. Full output in
+`labs/08-rag-filtering/partial-expected.txt`.
+
+One-liner: "The model can only leak what retrieval gives it. Put OPA between the
+search and the prompt, or better, turn the policy into the search filter."
+
 **Running early?** Run demo 6 here (see the Labs section, lab 08).
 
 ### 40 · Live: the app has no authorization code
