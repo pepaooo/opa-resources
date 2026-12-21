@@ -201,7 +201,8 @@ SLIDES: tuple[Slide, ...] = (
                "x in list en vez de list[_]"),
       code=(Code(SN + "old_syntax.rego.txt#old-managers", "Antes de OPA 1.0 (blogs de 2018)"),
             Code(SN + "salary.rego#salary-managers", "OPA 1.x (hoy)"))),
-    *quiz(Quiz("dave pide aprobar un pago. ¿Qué dice OPA?",
+    *quiz(Quiz("dave es ingeniero: puede trabajar con repos y tickets.\n"
+               "Pide aprobar un pago. ¿Qué dice OPA?",
                Code("labs/02-rbac/policy.rego#rbac-allow"), "data.lab02.rbac.allow",
                ("labs/lib", "labs/02-rbac/policy.rego"),
                {"user": "dave", "action": "payments:approve"}, expect=False),

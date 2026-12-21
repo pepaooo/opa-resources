@@ -388,10 +388,11 @@ blog de 2018."
 
 ### 29 · Quiz 1: RBAC
 
-**Pantalla:** "dave pide aprobar un pago. ¿Qué dice OPA?" (lab 02).
+**Pantalla:** "dave es ingeniero: puede trabajar con repos y tickets. Pide aprobar
+un pago. ¿Qué dice OPA?" (lab 02).
 
-**Di:** "Quiz uno. Control de acceso por roles. dave pide aprobar un pago. ¿Qué
-dice OPA?"
+**Di:** "Quiz uno. Control de acceso por roles. dave es ingeniero, así que puede
+trabajar con repos y tickets. Pide aprobar un pago. ¿Qué dice OPA?"
 
 Espera. **Respuesta:** false. dave es ingeniero; `payments:approve` pertenece al
 rol `payments-approver`, que él no tiene.

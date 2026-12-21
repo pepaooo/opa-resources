@@ -203,6 +203,19 @@ class LayoutFixTest(unittest.TestCase):
         self.assertEqual(inp.text_frame.text, 'input = {"role": "admin", "mfa": false}')
         self.assertGreaterEqual(inp.top, code.top + code.height)
 
+    def test_two_line_quiz_question_pushes_the_code_down(self):
+        q = Quiz("First line of the question.\nSecond line?", Code(ANDOR), "data.slides.andor.allow", (ANDOR,),
+                 {"role": "admin", "mfa": False})
+        s = self.render_one(quiz(q, "Q")[0])
+        question = [x for x in s.shapes if x.name == "question"][0]
+        code = [x for x in s.shapes if x.name == "code-bg"][0]
+        self.assertGreaterEqual(code.top, question.top + question.height)
+
+    def test_quiz_question_line_too_long_is_rejected(self):
+        q = Quiz("x" * 70, Code(ANDOR), "data.slides.andor.allow", (ANDOR,), {"role": "admin", "mfa": False})
+        with self.assertRaises(RenderError):
+            self.render_one(quiz(q, "Q")[0])
+
     def test_two_code_stacks_vertically(self):
         s = self.render_one(Slide("two_code", "Old vs new", bullets=("a", "b"),
                                   code=(Code("talk/slides/snippets/old_syntax.rego.txt#old-managers", "Old"),

@@ -195,3 +195,12 @@ class SalaryRuleTest(unittest.TestCase):
     def test_some_in_slide_really_uses_some_in(self):
         code = self._code("some … in: search a collection")
         self.assertIn("some employee, managers in data.managers", code)
+
+
+class RbacQuizQuestionTest(unittest.TestCase):
+    def test_rbac_quiz_question_gives_daves_role(self):
+        from talk.slides import content, content_es
+        for slides, role in ((content.SLIDES, "dave is an engineer"), (content_es.SLIDES, "dave es ingeniero")):
+            q = next(s for s in slides if s.title == "Quiz 1: RBAC").quiz
+            self.assertIn(role, q.question)
+            self.assertFalse(q.expect)

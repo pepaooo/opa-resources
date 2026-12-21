@@ -364,10 +364,11 @@ see `allow = true {` without `if`, you're reading a 2018 blog."
 
 ### 29 · Quiz 1: RBAC
 
-**Show:** "dave asks to approve a payment. What does OPA say?" (lab 02).
+**Show:** "dave is an engineer: he can work on repos and tickets. He asks to
+approve a payment. What does OPA say?" (lab 02).
 
-**Say:** "Quiz one. Role-based access. dave asks to approve a payment. What does
-OPA say?"
+**Say:** "Quiz one. Role-based access. dave is an engineer, so he can work on
+repos and tickets. He asks to approve a payment. What does OPA say?"
 
 Wait. **Answer:** false. dave is an engineer; `payments:approve` belongs to the
 `payments-approver` role, which he doesn't have.

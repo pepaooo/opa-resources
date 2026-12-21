@@ -21,6 +21,7 @@ from .snippets import SnippetError, load_code, opa_eval
 MAX_CODE_LINES = 15
 MAX_CODE_CHARS = 64
 CODE_PT = 20  # single-column code
+QUESTION_MAX = 64  # chars per quiz question line at 24pt bold
 TWO_CODE_PT = 18  # old-vs-new slide (narrower boxes)
 MAX_TITLE_CHARS = 48
 TITLE_PT = 34
@@ -299,8 +300,14 @@ def _render_slide(prs, slide_def: Slide, widescreen: bool = False, lang: str = "
     elif kind == "quiz":
         q = slide_def.quiz
         code = load_code(q.code.ref)
-        text_box(s, left, top - Inches(0.1), width, Inches(0.5), q.question, size=24, bold=True)
-        y = top + Inches(0.6)
+        lines = q.question.split("\n")
+        too_long = [line for line in lines if len(line) > QUESTION_MAX]
+        if too_long:
+            raise RenderError(f"slide {slide_def.title!r}: question line over {QUESTION_MAX} chars "
+                              f"(it would wrap under the code): {too_long[0]!r}")
+        text_box(s, left, top - Inches(0.1), width, Inches(0.45) * len(lines), q.question, size=24, bold=True,
+                 name="question")
+        y = top + Inches(0.6) + Inches(0.45) * (len(lines) - 1)
         h = _code_height(code)
         _code_box(s, left, y, width, h, code)
         if q.input is not None:
