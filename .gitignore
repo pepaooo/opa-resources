@@ -7,3 +7,4 @@ talk/slides/out/*
 !talk/slides/out/opa-talk-60.pptx
 !talk/slides/out/opa-talk-90.pptx
 talk/slides/.venv/
+reference/
