@@ -1,0 +1,9 @@
+# Keep LF line endings on every platform (WSL/Windows checkouts included):
+# `opa fmt --fail` in scripts/test.sh treats CRLF as a formatting diff.
+* text=auto eol=lf
+*.sh text eol=lf
+*.rego text eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.pptx binary
